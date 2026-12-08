@@ -8,7 +8,8 @@ derivative_role: generated
 artifact_owner: Mr.liou
 contributors:
   - Claude Code（撰寫、實測、改名）
-  - Mr.liou（canonical_authority；明示解除 LAW-2 僅限兩個檔名；本輪授權推送與開 PR）
+  - Mr.liou（canonical_authority；本輪**本人直接授權**推送、開 PR、不合併、紀錄併進同一個 PR；
+    「明示解除 LAW-2 僅限兩個檔名」一項**僅有另一個 session 的轉述、未取得逐字原話**，見 D-5）
 transformation: 改掉兩個含 Windows 禁用字元的檔名，並記錄本輪實測、錯誤、矛盾與驗不了的 delta
 verification_status: partial
 preserved_at: "2026-12-08"
@@ -128,8 +129,30 @@ $ git cat-file -s 77352a8fc9ce7bb2141f4f47bfbbaa0af69eefe9
 | 3 | workflow glob | `git grep -n -E 'instructions\|\.heic\|\*\.md' origin/main -- .github/workflows` | 僅 `.github/workflows/deploy.yml:88` 的 `file_pattern: "docs/*.md"`，**不涵蓋這兩個路徑**；`.github/instructions` 無任何 workflow 或設定引用 |
 | 4 | open PR 衝突 | `gh api .../pulls?state=open` 取得 #97 #96 #92 #81 #46，逐一 `pulls/N/files` 過濾 | 五個 open PR **都沒碰**這兩個路徑 |
 
-`merkle_new.json` 在正本 `origin/main` 上**不存在**（`git cat-file -e` 失敗）。
-轉述方說投影端有、6 葉。這個差異記在第五節 D-1，我沒有自行重算任何 merkle。
+正本上的 `merkle_new.json`：**根目錄沒有這個檔，但 `.mrliou/merkle_new.json` 存在。**
+
+```
+$ git -c core.quotePath=false ls-tree -r --name-only origin/main | grep -i merkle
+.mrliou/merkle.json
+.mrliou/merkle_new.json
+core/merkle.py
+tools/merkle_builder.py
+
+$ git show 647d955...:.mrliou/merkle_new.json   （解析）
+leaf_count:   6
+merkle_root:  a8185b5d88522370f87ad1abd1c112223036d04d8273aa6fd21cba35c7a34eff
+6 個葉:       .mrliou/consistency.map.json  .mrliou/health.json  .mrliou/merkle.json
+              .mrliou/meta.json  .mrliou/particle.index.json  .mrliou/sync.config.json
+收錄壞檔名:   無
+文字引用:     instructions 0 筆、heic 0 筆
+```
+
+**兩個改名路徑都不在這 6 個葉裡，改名不會讓這份 merkle root 失效。**
+沒有自行重算任何 merkle。
+
+**這一段原本寫錯了**：第一版寫「`merkle_new.json` 在正本上不存在」，
+理由是我只試了根目錄路徑、`git cat-file -e origin/main:merkle_new.json` 失敗。
+那是把「我沒在猜的那個路徑找到」寫成「它不存在」。見第四節 E-5。
 
 ### 2.5 改名與驗證
 
@@ -196,8 +219,19 @@ $ git diff --cached --name-only -M | wc -l
 | E-2 | 第一次 commit 漏了本工作階段規定要附的 `Co-Authored-By` 與 `Claude-Session` 署名行 | 我自己，commit 之後 | 已在推送前以 `--amend` 補上（commit 未推送、無人見過，不涉既有歷史）。見 9.1 |
 | E-3 | 跑八道閘門前**沒先確認閘門會不會寫入工作樹**。`connection_audit.py` 改了 `registry/connection_audit.json`，差一步就讓 PR 從 2 個檔案變 3 個 | 我自己，跑完立刻 `git status` 時 | 已 `git checkout --` 還原該檔（還原的是我誤觸的改動，不碰歷史），並在還原後重跑 `git diff --name-only -M origin/main` 確認只剩兩個改名。程序：**每次跑工具後都查 `git status`，提交前都查 `--diff-filter=D` 與檔案數** |
 | E-4 | 收到轉述後，我在擁有者本人開口之前就先擬好方案並做了本地改名。雖然本地改名可逆、且我同時明寫了「推送要等本人確認」，但「提出解法」確實早於「擁有者定義完成態」 | 我自己，寫第八節時 | 本紀錄明記此事。界線是：**可逆且不離開容器的實測可以先做，對外動作一律等本人**。本輪守住了後半句 |
+| E-5 | 查 `merkle_new.json` 時**只試了根目錄這一個猜的路徑**（`git cat-file -e origin/main:merkle_new.json`），失敗就在紀錄與對外回報裡寫成「正本上不存在」。實際上 `.mrliou/merkle_new.json` 存在，6 葉。**把「我沒在猜的那個路徑找到」寫成「它不存在」** | **CodeRabbit**（PR #104 的 review comment），不是我自己 | 已改正 2.4 與 D-1（附全樹搜尋輸出與該檔實際內容）。程序：**查某檔存在與否，一律用 `git ls-tree -r --name-only <ref> \| grep` 全樹搜尋，不得只試推測的路徑；回報「不存在」前必須附全樹搜尋的輸出** |
 
-**與既有紀錄同形的檢查**：E-1 與 `2026-09-20_claude_session_error_log.md` 的核心形狀相近——
+**E-5 的嚴重性要寫明白**：結論沒有錯（兩個改名路徑確實不在那 6 個葉裡，
+改名不會讓 merkle root 失效），但我寫出的**證據是假的**。而且差一步就踩進真正的風險——
+若 `.mrliou/merkle_new.json` 當時**有**收錄那兩個路徑，我會在以為該檔不存在的狀態下
+照樣改名、照樣推送，直接違反「若 merkle 有收錄 → 停下回報、不自行重算」這條邊界。
+**這次是運氣過關，不是程序過關。**
+
+**與既有紀錄同形的檢查**：E-5 與 `CLAUDE.md`「造新東西之前：先查母體有沒有」那節
+指名的形狀**完全相同**——「把『我沒看到』說成『它缺』」，也與復盤第 1 則、第 9 則同形。
+`CLAUDE.md` 要我開工前讀一次錯誤紀錄，我讀了，然後犯了同一個形狀的錯。
+更要記的是：**E-5 是本節五則錯誤中唯一不是我自己抓到的**，由外部 reviewer 抓到。
+E-1 與 `2026-09-20_claude_session_error_log.md` 的核心形狀相近——
 **把「看起來像證據的東西」當成證據**。差別在這次是我自己在寫紀錄時抓到，
 而非被指正。E-4 與「提出解法早於評估代價」同形，是第八節列為必查的項目之一。
 
@@ -209,8 +243,8 @@ $ git diff --cached --name-only -M | wc -l
 
 | # | 命題 | 我的狀態 | 能驗的條件 |
 | --- | --- | --- | --- |
-| D-1 | 投影端 `Mrliou/mrliouword-system` 有 `merkle_new.json`，6 葉，且未收錄這兩個路徑 | **驗不了**。正本 `origin/main` 上 `merkle_new.json` 不存在（`git cat-file -e` 失敗）。我無投影端讀取權 | 在投影端跑同一條 `git show <ref>:merkle_new.json`，或把該檔內容貼進可查證的紀錄 |
-| D-2 | 擁有者的 DL580 伺服器實測 platform 是 `win32` | **驗不了**。本容器 `Platform: linux`，無 DL580 存取 | 在 DL580 上跑 `python -c "import sys;print(sys.platform)"` 或 `git clone` 並貼回原文輸出 |
+| D-1 | **投影端** `Mrliou/mrliouword-system` 的 `merkle_new.json` 狀態 | **驗不了**，理由只有一個：**我無投影端讀取權**。（正本側已驗完、不是 delta：`.mrliou/merkle_new.json` 存在，6 葉，未收錄這兩個路徑，見 2.4。所以這裡**沒有**葉數不符的問題，轉述方說的 6 葉與正本一致） | 在投影端跑 `git show <ref>:.mrliou/merkle_new.json`，或把該檔內容貼進可查證的紀錄 |
+| D-2 | 擁有者的 DL580 伺服器實測 platform 是 `win32` | **驗不了**。本容器 `Platform: linux`，無 DL580 存取 | 在 DL580 上跑 `python -c "import sys;print(sys.platform)"` 並貼回原文輸出。（`git clone` 的成敗**不能**確立 `sys.platform`——那是 D-4 的命題，不是這一條的驗證條件） |
 | D-3 | 投影端 Windows CI 兩次都掛在 `error: invalid path '.github/instructions/*.instructions.md'` / `exit 128`，且加了 non-cone sparse-checkout 排除後仍同錯；原因是 Windows 版 git 在**建立 index 項目**時就拒絕 | **驗不了**。我沒有該 CI 的 job log 存取權，本容器也重現不了 Windows 行為 | 投影端 Actions job log 原文，或在一台 Windows 機器上實跑 clone 並貼回輸出 |
 | D-4 | 改名後 `git clone` 在 Windows／DL580 上會成功 | **驗不了，且不能推論**。改名只保證新檔名在 Windows 上**可以被表示**（`* ? < > : " \|` 已不在名稱中），不保證整個 clone 無其他阻礙 | 合併後在 DL580 上實跑 `git clone` 並貼回輸出 |
 | D-5 | 擁有者確實於 2026-12-08 明示「改名（明示解除 LAW-2）」等三項裁定 | **驗不了**。我只有另一個 session 的轉述，沒有逐字原話，也無法讀取該 session | 擁有者本人確認，或該 session 的原文紀錄 |
@@ -359,6 +393,13 @@ naming_lineage:        Mrliou_claude.md 為 canonical，CLAUDE.md 登錄為 adap
 卻不支持我當時用它支持的結論**。這不是「執行前寫結果」，
 是「用了量錯對象的輸出」——形狀不同，但後果相近，所以一併記在 E-1。
 
+**第二個邊緣案例（E-5）**：我寫「`merkle_new.json` 在正本上不存在」時，
+`git cat-file -e` 的失敗是真實輸出，但那條指令**問錯了問題**——
+它只回答「根目錄有沒有」，我卻拿它回答「全樹有沒有」。
+同樣不是「執行前寫結果」，是**從不足以支持結論的輸出寫出結論**。
+這一則由 CodeRabbit 抓到，不是我自己。兩則合起來說明：
+「數字只能從輸出複製」還不夠，**還要確認那條指令量的是不是你要問的東西**。
+
 ---
 
 ## 九、矛盾處（與第四節分開）
@@ -383,9 +424,11 @@ naming_lineage:        Mrliou_claude.md 為 canonical，CLAUDE.md 登錄為 adap
 
 1. **LAW-2 NO_DELETE vs Windows 可用性**：`git mv` 在 git 眼裡是 D+A，
    而 `CLAUDE.md` 要求「任何刪除都要反覆確認」「能用暫停／關閉／隔離達到目的的一律不刪」。
-   但檔名問題**無法用暫停或隔離解決**——Windows 在建立 index 時就拒絕，
-   檔案留在 tree 裡就會擋住 clone。這個張力只能由擁有者明示解除，
-   不能由系統自行判斷「這次例外」。本輪正是這樣處理的。
+   但檔名問題**無法用暫停或隔離解決**：含 `* ? < > : " |` 的檔名在 Windows 檔案系統上
+   根本不能被表示，檔案留在 tree 裡就會擋住 clone。**這一句的依據是檔案系統規格，
+   不依賴「Windows 版 git 在建立 index 時就拒絕」那個機制**——後者是轉述方的說法，
+   我沒驗過，見 D-3。這個張力只能由擁有者明示解除，不能由系統自行判斷「這次例外」。
+   本輪依轉述的解除處理（該解除本身未取得逐字原話，見 D-5）。
 
 2. **「每輪都要留 session 紀錄」vs「PR 只含兩個改名」**：
    `CLAUDE.md` 要求每輪留紀錄，轉述方要求 PR 最小化。
@@ -423,7 +466,9 @@ naming_lineage:        Mrliou_claude.md 為 canonical，CLAUDE.md 登錄為 adap
 - D-5：擁有者三項裁定的逐字原話。本輪的對外動作授權來自
   擁有者**在本 session 的直接選擇**，這一條是可查證的；
   但 1.1 的三項裁定本身只有轉述
-- D-1：投影端 `merkle_new.json`。沒看過
+- D-1：**投影端**的 `merkle_new.json`。沒看過。
+  （正本的 `.mrliou/merkle_new.json` 已驗完，見 2.4——
+  第一版紀錄誤稱它不存在，由 CodeRabbit 抓到，見 E-5）
 - 投影端與載體分支的現狀：**完全沒看過**，不在存取範圍。
   第七節列為未處理，不推斷
 - 本倉庫 CI 在這個 PR 上會不會綠：沒驗。
