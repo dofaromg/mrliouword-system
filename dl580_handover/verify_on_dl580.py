@@ -126,6 +126,35 @@ def scan_invalid(root):
     return {"files_walked": total, "invalid_count": len(bad), "invalid_paths": bad}
 
 
+def walk_worktree(root):
+    """實際走訪工作樹（排除 .git），證明有沒有簽出檔案。
+
+    `git ls-files` 列的是 index，不是工作樹，而且未追蹤檔案不會出現在裡面，
+    所以它不能單獨當「工作樹是空的」的證據。走訪失敗時記 not_available，
+    **不記 0**——量不到不是量到 0。
+    """
+    out = {"files_walked": 0, "dirs_walked": 0, "top_level_names": []}
+    errors = []
+    try:
+        for name in sorted(os.listdir(root)):
+            out["top_level_names"].append(name)
+        for dirpath, dirnames, filenames in os.walk(
+            root, onerror=lambda e: errors.append(str(e))
+        ):
+            if ".git" in dirnames:
+                dirnames.remove(".git")
+            out["dirs_walked"] += len(dirnames)
+            out["files_walked"] += len(filenames)
+    except OSError as e:
+        return {"status": "not_available", "error": "%s: %s" % (type(e).__name__, e)}
+    if errors:
+        out["status"] = "walked_with_errors"
+        out["errors"] = errors
+    else:
+        out["status"] = "walked"
+    return out
+
+
 def clone_test(ref, label, do_checkout):
     """
     D-4 要的就是這一段：在這台機器上實跑 clone。
@@ -160,12 +189,23 @@ def clone_test(ref, label, do_checkout):
     if not do_checkout:
         # --no-checkout 的情境**不得**簽出，否則測到的是 checkout 限制，
         # 不是它號稱要測的「不建工作樹的 clone」。
-        # 用 ls-files 證明工作樹是空的：objects/refs 拿到了，檔案沒展開。
+        # 兩個證據分開記，因為它們證的不是同一件事：
+        #   `git ls-files` 列的是 **index**，不是工作樹，未追蹤檔案不會出現在裡面
+        #   （CodeRabbit 在 PR #105 對 `0b46e84` 的 review 指出，已實測確認）。
+        #   所以另外**實際走訪目錄**，那才是工作樹的證據。
         step = run(["git", "ls-files"], cwd=target)
         result["steps"].append(step)
-        result["worktree_files_listed"] = len(
-            [l for l in (step.get("stdout") or "").splitlines() if l.strip()]
-        )
+        if step.get("returncode") == 0:
+            result["index_files_listed"] = len(
+                [l for l in (step.get("stdout") or "").splitlines() if l.strip()]
+            )
+            result["index_listing_status"] = "listed"
+        else:
+            # 指令失敗或 timeout 時 stdout 是空的。空輸出不是「0 檔」，
+            # 是「量不到」——不得把量不到寫成量到 0。
+            result["index_files_listed"] = None
+            result["index_listing_status"] = "not_available"
+        result["worktree_walk"] = walk_worktree(target)
         result["outcome"] = "clone_no_checkout_succeeded"
         result["note"] = (
             "刻意不跑 git checkout。檔名限制擋的是 checkout，"
@@ -179,6 +219,11 @@ def clone_test(ref, label, do_checkout):
     if step.get("returncode") == 0:
         result["outcome"] = "checkout_succeeded"
         result["tree_scan"] = scan_invalid(target)
+    elif step.get("returncode") is None:
+        # timeout／指令不存在時 `run()` 記 returncode=None。那是**量不到**，
+        # 不是「checkout 失敗」——把它記成 checkout_failed，D-4 就會拿到一個
+        # 沒有依據的否定結論。CodeRabbit 在對 `0b46e84` 的 review 指出。
+        result["outcome"] = "checkout_unavailable"
     else:
         # 這不是腳本壞了。改名前的 commit 在 Windows 上簽出失敗是
         # **預期結果**，而且正是「歷史不改寫」的代價。
@@ -303,6 +348,7 @@ def main():
     # append_only：只新增，不覆寫。同一秒跑兩次會撞檔名，所以用獨佔建立，
     # 撞到就換一個後綴，絕不蓋掉已存在的收據。
     json_path, md_path, suffix = None, None, 0
+    reserved_unused = []  # 撞名時保留下來、沒寫內容的空檔，一律不刪
     while json_path is None:
         tag = stamp if suffix == 0 else "%s_%d" % (stamp, suffix)
         jp = os.path.join(args.out, "dl580_receipt_%s.json" % tag)
@@ -318,12 +364,18 @@ def main():
         try:
             mfh = open(mp, "x", encoding="utf-8")
         except FileExistsError:
+            # **不刪 jp。** 規章的刪除限制涵蓋「暫存檔、測試副本」，
+            # 連「本次剛建立的空檔」也不例外——這正是 E-8 犯過的錯的同一形狀。
+            # 保留它，把路徑寫進收據，由人決定何時清。
+            # CodeRabbit 在對 `0b46e84` 的 review 指出原本這裡會 os.unlink。
             jfh.close()
-            os.unlink(jp)  # 只移除本次剛建立的空檔，不碰任何既有收據
+            reserved_unused.append(os.path.abspath(jp))
             suffix += 1
             continue
         json_path, md_path = jp, mp
         receipt["receipt_files"] = {"json": os.path.abspath(jp), "md": os.path.abspath(mp)}
+        if reserved_unused:
+            receipt["reserved_unused_files"] = reserved_unused
         with jfh:
             json.dump(receipt, jfh, ensure_ascii=False, indent=2)
         with mfh:
@@ -384,13 +436,26 @@ def delta_status(r):
         )
     after = ct.get("after_rename_with_checkout", {})
     oc = after.get("outcome")
+    # 「D-4 的驗證已完成」與「改名後 clone 成功」是**兩件事**，分開講。
+    # 原本四處（紀錄、README、MANIFEST、這裡）把它們混在一句「已關閉」裡，
+    # 於是 `checkout_failed` 同時被寫成「關閉」又寫成「只有成功才關閉」。
+    # CodeRabbit 在對 `0b46e84` 的 review 指出這個不一致。
     if oc == "checkout_succeeded":
         scan = after.get("tree_scan", {})
-        return d2, "**已關閉** —— 改名後含 checkout 的 clone 成功，工作樹走 %s 檔、%s 個禁用字元檔名" % (
-            scan.get("files_walked"), scan.get("invalid_count")
+        return d2, (
+            "**驗證已完成，結論是肯定的** —— 改名後含 checkout 的 clone 成功，"
+            "工作樹走 %s 檔、%s 個禁用字元檔名" % (scan.get("files_walked"), scan.get("invalid_count"))
         )
     if oc == "checkout_failed":
-        return d2, "**已關閉，但結論是否定的** —— 改名後 checkout 仍失敗，見收據原始輸出"
+        return d2, (
+            "**驗證已完成，結論是否定的** —— checkout 實際跑完並回傳非 0，"
+            "改名後仍簽不出來，見收據原始輸出（rc=%s）" % after.get("checkout_returncode")
+        )
+    if oc == "checkout_unavailable":
+        return d2, (
+            "**仍未解決** —— checkout **量不到**（timeout 或指令不存在，returncode=None），"
+            "那不是「失敗」，不能據此給否定結論。要判定 D-4 必須重跑一次"
+        )
     return d2, "**仍未解決** —— 改名後那一組沒走到 checkout（outcome=%s），clone/fetch 階段就失敗了，不能據此判定 D-4" % oc
 
 

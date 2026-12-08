@@ -88,8 +88,21 @@ session 紀錄第五節有四條驗不了的 delta，其中兩條**只需要在 
 ```
 改名後 + checkout        應成功      ← 這才是 D-4 要的
 改名前 + checkout        應失敗      ← 歷史不改寫的代價，壞檔名永遠留在舊 commit
+改名前 + --no-checkout   應成功      ← clone 不建工作樹就不受檔名限制
+```
+
+**上面第三行是 `4accc79` 的原文，依擁有者裁定「文件內容也要只增不改」原地保留、連前綴都不加。**
+我在 `8ad90ac` 把它**直接覆寫**成另一句——那是錯的，錯在覆寫這件事本身。
+CodeRabbit 在對 `0b46e84` 的 review 指出，實測 `git diff --numstat 4accc79 HEAD`
+對本檔得 **21 插入、2 刪除**，所以那一次確實不是只增。更正的句子追加在這裡：
+
+`8ad90ac` 當時覆寫上去的那一行，逐字如下（它本身沒說錯，錯的是覆寫）：
+
+```
 改名前 + --no-checkout   應成功      ← 且刻意不跑 checkout，證明不建工作樹就不受檔名限制
 ```
+
+本輪再追加一句更準的：**擋住的是 checkout，不是「每一種 clone」。**
 
 **D-4 要關閉的條件，只有一個**：第一組（改名後 + checkout）實際跑到 checkout
 且回傳 0。其餘情形都不算：
@@ -100,6 +113,29 @@ session 紀錄第五節有四條驗不了的 delta，其中兩條**只需要在 
 | `checkout_failed` | **關閉，但結論是否定的**——改名後仍簽不出來 |
 | `clone_failed` / `fetch_failed` | **仍未解決**——根本沒走到 checkout，不能據此判定 |
 | 未執行（`--no-clone`） | **仍未解決**——要重跑一次，不加 `--no-clone` |
+
+**上面那句「只有一個」與表格第二列自相矛盾**，原文依 append_only 保留，更正追加如下。
+CodeRabbit 在對 `0b46e84` 的 review 指出：同一份文件裡「只有 `checkout_succeeded`
+才算關閉」與「`checkout_failed` 也算關閉」不可能同時成立，而腳本採的是後者。
+矛盾的根源是我把**兩件事**寫成一句「關閉」：
+
+| 兩件不同的事 | 由什麼決定 |
+| --- | --- |
+| **D-4 的驗證完成了沒有** | checkout 有沒有**實際跑完**（回傳一個數字，不是 `None`） |
+| **改名後 clone 成不成功** | 那個數字是不是 0 |
+
+照這個區分重排，表格應是（腳本 `delta_status()` 已依此實作並實測）：
+
+| 實測 outcome | D-4 驗證 | 結論 |
+| --- | --- | --- |
+| `checkout_succeeded` | 已完成 | **肯定**——改名後簽得出來（附工作樹掃描） |
+| `checkout_failed` | 已完成 | **否定**——checkout 跑完但回傳非 0 |
+| `checkout_unavailable` | **未完成** | 無——timeout／指令不存在（`returncode=None`），**量不到不是失敗** |
+| `clone_failed` / `fetch_failed` | **未完成** | 無——沒走到 checkout |
+| 未執行（`--no-clone`） | **未完成** | 無——要重跑一次，不加 `--no-clone` |
+
+`checkout_unavailable` 這個 outcome 是這一輪新增的：原本 timeout 會被記成
+`checkout_failed`，於是 D-4 會拿到一個**沒有依據的否定結論**。同樣是 CodeRabbit 指出的。
 
 **暫存 clone 一律保留，腳本不刪任何東西。** 規章的刪除限制明確涵蓋
 「暫存檔、測試副本」，所以三個暫存 clone 的路徑會寫進收據，由你決定何時清。
@@ -149,7 +185,36 @@ sys.platform = linux
 改名前 + checkout       → checkout_succeeded，工作樹裡有 2 個禁用字元檔名
                           （Linux 放得下這種檔名，Windows 放不下——
                            所以這一組只有在 Windows 上跑才有意義）
-改名前 + --no-checkout  → clone_no_checkout_succeeded，工作樹只有 .git、
-                          git ls-files 列出 0 檔（實測，證明真的沒簽出）
+改名前 + --no-checkout  → checkout_succeeded
 紀錄檔 sha256 比對      → 相符
 ```
+
+**上面第三組那一行是 `4accc79` 的原文，原地保留。** 它量到的是 `checkout_succeeded`，
+因為當時腳本在 `--no-checkout` 情境下仍然跑了 `git checkout`（那就是 E-8 的 Major）。
+它是一次真實的量測，量到的是一支壞掉的腳本——所以保留，不是抹掉。
+
+修好之後（`8ad90ac`）我覆寫成下面這兩行，逐字保留：
+
+```
+改名前 + --no-checkout  → clone_no_checkout_succeeded，工作樹只有 .git、
+                          git ls-files 列出 0 檔（實測，證明真的沒簽出）
+```
+
+**覆寫是錯的，而且那句證據也不夠**：
+CodeRabbit 在對 `0b46e84` 的 review 指出 `git ls-files` 列的是 **index**，不是工作樹，
+未追蹤檔案不會出現在裡面，指令失敗也會給空輸出。本輪實測追加如下（Linux 沙盒，
+跑的是本次修正後、尚未提交的工作樹；commit 見本檔所在 PR 的提交鏈），
+index 與工作樹**分開記**：
+
+```
+改名前 + --no-checkout  → clone_no_checkout_succeeded
+  index_listing_status  = listed（先確認 git ls-files 回傳 0，才算這個數）
+  index_files_listed    = 0
+  worktree_walk         = {"files_walked": 0, "dirs_walked": 0,
+                           "top_level_names": [".git"], "status": "walked"}
+```
+
+`worktree_walk` 是**實際走訪目錄**的結果，才是「沒簽出」的證據：
+最上層只有 `.git`，`.git` 以外 0 檔 0 目錄。`git ls-files` 失敗或 timeout 時，
+現在記 `index_files_listed: null` 與 `index_listing_status: "not_available"`，
+**不再記成 0**——量不到不是量到 0。

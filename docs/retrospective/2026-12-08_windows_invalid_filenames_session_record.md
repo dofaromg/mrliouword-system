@@ -288,6 +288,18 @@ $ git diff --cached --name-only -M | wc -l
 | E-8 | 我為 DL580 建檔存檔寫的 `dl580_handover/verify_on_dl580.py`，**自己違反了這份紀錄剛寫下的三條規則**：(a) 收據檔用 `open(..., "w")`，同一秒跑兩次會**覆寫**前一份收據——正是 append_only 禁止的；(b) `shutil.rmtree` **自動刪掉**三個暫存 clone——`CLAUDE.md` 的刪除限制明確涵蓋「暫存檔、測試副本」，且要求反覆確認；(c) 結尾訊息與 README 無條件宣稱「交回就能關掉 D-4」，但加了 `--no-clone` 時 clone 測試是 `not_attempted`，**沒執行不是已驗證**。另有一則 **Major**：`--no-checkout` 情境在 fetch 後仍跑 `git checkout`，所以第三組測的是 checkout 限制，不是它號稱要測的「不建工作樹的 clone」 | **CodeRabbit**（PR #105 對 `4accc79` 的 review，12 則），不是我自己 | 全部已修並實測：收據改 `open(..., "x")` 獨佔建立、撞名加後綴（實測同秒兩次產生 `_1`，未覆寫）；暫存 clone **一律保留**並寫進收據，腳本不再刪任何東西（`shutil` import 已移除）；D-2／D-4 的判定改成由 `delta_status()` **依實測 outcome 計算**，`--no-clone` 時直說「仍未解決」（實測輸出如此）；`--no-checkout` 情境改為不跑 checkout、改用 `git ls-files` 證明工作樹為空（實測 0 檔、目錄只有 `.git`） |
 | E-9 | 我在紀錄、commit message 與 PR 留言裡反覆拿 `git diff origin/main \| grep -c '^-[^-]'` 當「0 刪除行」的證據。**那條指令不完整**：它排除第二字元為 `-` 的行，所以**每一個以 `-` 開頭的 markdown 項目符號被刪掉時都數不到**。實測：同一個 diff 用 grep 得 9，用 `--numstat` 得 **11**，漏掉的正是 9.4 那一行 `- D-1：投影端 ...` | 我自己，但是在為 E-8 重新量測時才發現——起因仍是外部 finding | 改用 `git diff --numstat` 為權威來源重驗全部 commit：`f5db566`／`f152faf`／`cebdb7c`／`05b9c57`／`4accc79` 相對 `origin/main` 皆 **del=0**，**所以「0 刪除」這個結論仍然成立**，錯的只是我引用的證據指令。程序：**驗 append_only 一律用 `git diff --numstat`，不得用 `grep '^-'` 的任何變體** |
 
+<!-- 以下各列是對 `0b46e84` 的第三輪 review 之後追加的。依 append_only 不刪除既有空行，所以追加區塊自帶表頭。 -->
+| # | 錯誤 | 誰抓到 | 現在擋著它的是什麼 |
+| --- | --- | --- | --- |
+| **E-9 的補充** | 上面那條程序**也不完整**。`git diff --numstat` 預設偵測改名，**純改名會顯示 `0　0`**，所以「把一份既有紀錄移走」這件事，用 numstat 驗會得到「0 刪除」——而我這一輪真的移走過一份（紀錄副本移到 scratchpad，見第十節）。而且我從沒檢查過 `git diff` 自己的 exit status | **CodeRabbit**（對 `0b46e84` 的 review） | 程序補成三件一起做：`git diff --numstat`（行數）**＋** `git diff --name-status`（抓 `R`／`D`，改名與刪檔）**＋** 確認 git 自己回傳 0。少任何一件就不算驗過 |
+| E-10 | `dl580_handover/MANIFEST.json` 的 `files` 區塊在 `8ad90ac` 改完腳本與 README 之後**沒更新**，仍是 `4accc79` 的雜湊與大小。實測：README **6274 → 7541** bytes、腳本 **17303 → 22763** bytes，兩個 sha256 都不符——也就是說，拿著這份清單比對目前的交付包，一定對不起來 | **CodeRabbit** | `files` 每一項改成帶 `measured_at_commit`，舊值保留並標明它屬於哪個 commit；雜湊與大小一律從 `sha256sum`／`wc -c` 的輸出抄。這是「前次量測當成現值」，和 §8 第 1 條同形 |
+| E-11 | 我在**自己這一輪新建的** README 上覆寫了 2 行（`8ad90ac`），而擁有者「文件內容也要只增不改」的裁定是在那之前就下的。更糟的是**我驗不出來**：我一直用 `git diff --numstat origin/main HEAD`，而 README 對 main 是新檔，刪除永遠是 0——這個驗法**結構上不可能**抓到分支內的覆寫 | **CodeRabbit** | 兩行已原地復原、標錯、更正追加；驗證改成**同時**對 `origin/main`（對外的淨增刪）與**對本輪起點 commit**（分支內有沒有覆寫）各跑一次 numstat + name-status |
+| E-12 | 我為 DL580 寫的腳本又有四個缺陷，**其中一個是 E-8 的同一形狀，發生在我剛修完 E-8 的同一支腳本裡**：(a) `git ls-files` 失敗或 timeout 時 stdout 是空的，被記成 `worktree_files_listed: 0`，下一行還照報成功——**量不到寫成量到 0**；(b) `ls-files` 列的是 **index**，不是工作樹，未追蹤檔案不會出現在裡面，所以它不能單獨當「沒簽出」的證據；(c) 收據 md 撞名時 `os.unlink(jp)` **刪掉自己剛建的 json**——規章的刪除限制涵蓋暫存檔，連「本次剛建的空檔」也不例外；(d) checkout timeout 時 `returncode=None` 被記成 `checkout_failed`，於是 D-4 會拿到一個**沒有依據的否定結論** | **CodeRabbit**（四則全部） | 全部已修並實測：(a) 先確認 `returncode == 0` 才算數，否則記 `index_files_listed: null` + `index_listing_status: "not_available"`；(b) 新增 `walk_worktree()` **實際走訪目錄**，實測 `{"files_walked": 0, "dirs_walked": 0, "top_level_names": [".git"], "status": "walked"}`；(c) 不再 unlink，保留並寫進收據的 `reserved_unused_files`——實測觸發該分支後，0 bytes 的保留檔仍在、收據落在 `_1` 並列出它；(d) 新增 `checkout_unavailable` outcome，`delta_status()` 對它直說「仍未解決」 |
+| E-13 | D-4 的關閉條件在**四個地方**（本紀錄本節、README、MANIFEST、腳本）寫成互相矛盾：「只有 `checkout_succeeded` 才算關閉」與「`checkout_failed` 也算關閉但結論否定」並存。根源是我把**兩件事**壓成一句「關閉」 | **CodeRabbit**（兩則，分別指紀錄與 README） | 四處一律改成分開講：「**D-4 的驗證完成了沒有**」看 checkout 有沒有實際跑完（回傳數字而非 `None`），「**改名後 clone 成不成功**」看那個數字是不是 0 |
+| E-14 | 本紀錄第九節寫「E-5、E-8、E-9 與這一則，四次全部由 CodeRabbit 抓到」，但同一份紀錄的計數表把「14 則報成 12 則」那一則記成**我自己**抓到的。同一份文件前後矛盾，又一次 | **CodeRabbit** | 已在該段追加更正（見第九節）。這是 E-6 以來第三次「同一份紀錄自己打自己」，擋它的只有一條：**凡是寫「誰抓到」就去表格查，不從記憶寫** |
+| E-15 | 我這一輪每次驗 append_only 都寫 `git diff --numstat origin/main`。**那是比兩個分支的「頂端」，不是比分出去的那一點。** main 一旦自己往前走，main 新增的行就會在我的 diff 裡顯示成**我的刪除**。實測：本次跑出 `0　12　docs/STATUS.md`——我一個字都沒碰過那個檔，那 12 行是 main 上的 `e3484d3 docs: auto-update system status` 加的。換成 merge-base（`03b49ff`）重驗，四個檔案全部 **del=0**、`--diff-filter=DR` 無輸出。**先前每一次「del=0」其實是對的，但是靠運氣**——當時 main 剛好沒動 | 我自己，而且是**用 CodeRabbit 這一輪要我加上的 `--name-status` 第一次跑的時候**抓到的——所以起因仍是外部 finding | 程序改成：驗 append_only 用 `git merge-base origin/main HEAD` 的結果當基準（或 `origin/main...HEAD` 三點語意），**不得用 `git diff origin/main` 兩點**；並且分支內另外跑一次「上一個 commit → 工作樹」，因為對 main 是新檔時刪除永遠是 0，結構上藏得住分支內的覆寫（E-11） |
+| E-16 | 我為了修 E-11（復原被覆寫的那一行）而**又丟掉一版文字**：復原舊句時把 `8ad90ac` 覆寫上去的那一句改寫成自己的話，於是那一句的逐字原文在檔案裡消失了。實測方式：把分支內被移除的每一行拿回去全文搜尋，三行全部回報「逐字不在」 | 我自己，用上面 E-15 新加的「分支內再驗一次」跑出來的 | 三行逐字原文已補回 README 的追加區塊；驗收程序再加一條：**分支內每一個被移除的行，其逐字文字必須仍能在同一個檔案裡搜到**，否則就是丟了一版。目前實測：紀錄 0 行被移除；README 剩 1 行（`紀錄檔 sha256 比對 → 相符`，逐字仍在，是縮排位移）；MANIFEST 3 行（逐字仍在，差一個逗號） |
+
 **E-5 的嚴重性要寫明白**：結論沒有錯（兩個改名路徑確實不在那 6 個葉裡，
 改名不會讓 merkle root 失效），但我寫出的**證據是假的**。而且差一步就踩進真正的風險——
 若 `.mrliou/merkle_new.json` 當時**有**收錄那兩個路徑，我會在以為該檔不存在的狀態下
@@ -393,6 +405,16 @@ E-9 的 grep 排除了以 `-` 開頭的行卻當成數完了所有刪除行。
 所以那句話也不夠——**寫下那個問題，不等於每次都會問它。**
 唯一真正擋住過這個形狀的，到目前為止都是**外部觀測**：
 E-5、E-8、E-9 與這一則，四次全部由 CodeRabbit 抓到。
+
+**上面那一句是錯的，原文依 append_only 原地保留，更正追加在這裡（E-14）。**
+照本節上面那張計數表自己寫的歸屬，「14 則報成 12 則」這一則是**我自己**在為 E-8
+重新量測時發現的，不是 CodeRabbit。所以正確的說法是：**E-5、E-8、E-9 由 CodeRabbit
+抓到；第四則由我自己發現，但起因仍是外部 finding**（沒有 E-8 那份 review，我不會回頭
+重數）。這個錯誤由 CodeRabbit 在對 `0b46e84` 的 review 指出。
+
+修正它並不會讓結論變好看——反而更難看：我在同一份紀錄裡，距離那張計數表不到
+四十行的地方，寫了一個與它相反的歸屬。**「去表格查，不從記憶寫」這條程序，
+在它自己所在的文件裡失效了。**
 
 **同形檢查的第二則追加（E-6）**：E-6 與 E-5 不同形，但同樣是**自己抓不到的那一類**——
 E-5 我沒查全樹就說「它不存在」，E-6 我沒讀全條文就把 `append_only` 讀成只管 git。
@@ -598,6 +620,29 @@ naming_lineage:        Mrliou_claude.md 為 canonical，CLAUDE.md 登錄為 adap
 這一條是 CodeRabbit 指出的，我原本在三個地方（紀錄、README、腳本結尾訊息）
 都寫成無條件關閉。見 E-8。
 
+**上面這一段自己也矛盾，原文保留，更正追加如下（E-13）。** 它先說「只有
+`checkout_succeeded` 才算關閉」，又說「`checkout_failed` 算關閉但結論是否定的」——
+兩句不可能同時成立，而腳本採的是後者。CodeRabbit 在對 `0b46e84` 的 review 指出，
+操作者照這一段無法判定自己手上的收據算什麼。矛盾的根源是我把**兩件事**壓成
+一句「關閉」。分開講就不矛盾：
+
+| 兩件不同的事 | 由什麼決定 |
+| --- | --- |
+| **D-4 的驗證完成了沒有** | checkout 有沒有**實際跑完**（回傳一個數字，不是 `None`） |
+| **改名後 clone 成不成功** | 那個數字是不是 0 |
+
+| 實測 outcome | 驗證 | 結論 |
+| --- | --- | --- |
+| `checkout_succeeded` | 已完成 | **肯定** |
+| `checkout_failed` | 已完成 | **否定**（checkout 跑完、回傳非 0） |
+| `checkout_unavailable` | **未完成** | 無（timeout／指令不存在，`returncode=None`） |
+| `clone_failed` / `fetch_failed` | **未完成** | 無（沒走到 checkout） |
+| 未執行（`--no-clone`） | **未完成** | 無 |
+
+`checkout_unavailable` 是本輪新增的 outcome：原本 timeout 會被記成 `checkout_failed`，
+D-4 於是拿到一個**沒有依據的否定結論**（E-12 (d)）。紀錄、README、MANIFEST、腳本
+四處已一律改成這個區分。
+
 **我沒有用沙盒結果冒充 DL580 的結果，也沒有宣稱存檔已完成。**
 `dl580_handover/verify_on_dl580.py` 在雲端容器完整跑過一輪（含三組 clone 測試與
 雜湊比對），**只為確認腳本不會在擁有者機器上才第一次壞掉**；那次是 Linux 的輸出，
@@ -685,6 +730,22 @@ naming_lineage:        Mrliou_claude.md 為 canonical，CLAUDE.md 登錄為 adap
 同樣只能從 `gh api` 的 `created_at` 複製，不能從記憶填。
 `connection_audit.py` 再次改動 `registry/connection_audit.json`（E-3 同形），
 **這次是跑完立刻 `git status` 查到並 `git checkout --` 還原的**，不是事後才發現。
+
+**第三次更正（E-10），原文全部保留。** 上面每一版都在修一個總數（0 次 → 1 次），
+而每一版都在它被提交之後就過期——**這個欄位本身就是「手寫計數」的形狀**。
+所以這一次不寫總數，改成列表，讓它自己可數；以後只追加列：
+
+| 這一輪出現的位置 | 寫下了什麼 | 怎麼被抓到 |
+| --- | --- | --- |
+| 9.3 第 4 則 | CodeRabbit 撤回時間憑印象填「10:09 UTC」，實際 `09:54:37Z`；時間序也是從印象推的 | 我自己，提交前查證 |
+| `dl580_handover/MANIFEST.json` 的 `files` | README 與腳本的 sha256 與 bytes 停在 `4accc79` 的值，改完檔案沒重算（E-10） | **CodeRabbit** |
+| 本檔 README 更正段（本輪） | 我寫「`1c9e4b2` 之前的工作樹」——**那個 commit 雜湊是我憑空寫的，根本還沒提交** | 我自己，寫完下一秒 |
+
+第三列值得單獨說：它發生在我**正在寫這條規則的修正**的時候，
+而且我寫的不是一個過期的值，是一個**從來不存在的值**。
+E-10 是「舊值沒更新」，這一則是「值是編的」——後者更嚴重，
+而擋住它的不是程序，是我剛好回頭讀了自己寫的那一行。
+**這不構成「程序有效」的證據。**
 
 ---
 

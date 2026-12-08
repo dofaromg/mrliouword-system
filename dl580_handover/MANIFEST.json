@@ -95,13 +95,30 @@
     "D-7": "需 Mrliou/* 存取權"
   },
   "files": {
+    "_note": "以下兩項是 4accc79 當時的值，依 append_only 原地保留、不覆寫。它們在 8ad90ac 之後就過期了（E-10），目前值見 files_appended。",
     "README_DL580_建檔步驟.md": {
       "sha256": "a93fde9af788c533521e116b3b46f7cef8942d3fd798fa8f57f575604c62a647",
-      "bytes": 6274
+      "bytes": 6274,
+      "measured_at_commit": "4accc79",
+      "status": "superseded_see_files_appended"
     },
     "verify_on_dl580.py": {
       "sha256": "5f0a3c7b78df47a68f52f02bede898aaa837996b1156ae0a4b8eba0da81c8553",
-      "bytes": 17303
+      "bytes": 17303,
+      "measured_at_commit": "4accc79",
+      "status": "superseded_see_files_appended"
+    }
+  },
+  "files_appended": {
+    "_note": "本輪修正後的值，從 sha256sum 與 wc -c 的輸出抄入。commit 是更新本檔的這一個（提交鏈末端）；驗法：git show <commit>:<path> | sha256sum。E-10 由 CodeRabbit 在對 0b46e84 的 review 指出：files 的雜湊與大小停在前一次量測，改完檔案沒重算。",
+    "measured_at_branch": "claude/fix-session-record-merkle-claim",
+    "README_DL580_建檔步驟.md": {
+      "sha256": "f531c347741c740a338b2cbfa51ec83faf7efc37e4b3e6039ae3d29537571a7b",
+      "bytes": 11250
+    },
+    "verify_on_dl580.py": {
+      "sha256": "75f53e7c12f7f97b92e7984573fb1777dc8b513f47b16fa35a2d2d0d6566cff9",
+      "bytes": 26275
     }
   },
   "boundaries_held": [
@@ -127,7 +144,17 @@
       "fetch_failed",
       "未執行（--no-clone）"
     ],
-    "negative_result": "checkout_failed → 已關閉但結論是否定的"
+    "negative_result": "checkout_failed → 已關閉但結論是否定的",
+    "_contradiction_note": "closed_only_if 與 negative_result 互相矛盾（E-13，CodeRabbit 在對 0b46e84 的 review 指出）。兩行依 append_only 保留，更正見 d4_closure_conditions_appended。"
+  },
+  "d4_closure_conditions_appended": {
+    "_note": "把兩件事分開講就不矛盾：『驗證完成了沒有』看 checkout 有沒有實際跑完（回傳數字而非 None）；『改名後 clone 成不成功』看那個數字是不是 0。腳本 delta_status() 依此實作並實測。",
+    "checkout_succeeded": {"verification": "completed", "conclusion": "positive"},
+    "checkout_failed": {"verification": "completed", "conclusion": "negative"},
+    "checkout_unavailable": {"verification": "not_completed", "conclusion": null, "why": "timeout／指令不存在，returncode=None；量不到不是失敗"},
+    "clone_failed": {"verification": "not_completed", "conclusion": null},
+    "fetch_failed": {"verification": "not_completed", "conclusion": null},
+    "not_attempted": {"verification": "not_completed", "conclusion": null, "why": "--no-clone"}
   },
   "temp_clones": "腳本保留所有暫存 clone 並寫進收據，不自行刪除（規章刪除限制涵蓋暫存檔與測試副本）"
 }
