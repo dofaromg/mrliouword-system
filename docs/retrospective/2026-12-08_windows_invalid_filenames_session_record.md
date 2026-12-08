@@ -133,6 +133,46 @@ $ git cat-file -s 77352a8fc9ce7bb2141f4f47bfbbaa0af69eefe9
 | 3 | workflow glob | `git grep -n -E 'instructions\|\.heic\|\*\.md' origin/main -- .github/workflows` | 僅 `.github/workflows/deploy.yml:88` 的 `file_pattern: "docs/*.md"`，**不涵蓋這兩個路徑**；`.github/instructions` 無任何 workflow 或設定引用 |
 | 4 | open PR 衝突 | `gh api .../pulls?state=open` 取得 #97 #96 #92 #81 #46，逐一 `pulls/N/files` 過濾 | 五個 open PR **都沒碰**這兩個路徑 |
 
+**上表第 4 列是第一版原文，依 `append_only` 逐字保留在表格裡，不覆寫。它是錯的。**
+
+**2026-12-08 對第 4 列的更正**（由另一個 session 轉述指出，我以 `gh api` 獨立核對後確認成立）：
+「五個 open PR 都沒碰這兩個路徑」**不成立——PR #96 碰了，而且是同樣的兩個 rename。**
+
+```
+$ gh api repos/dofaromg/mrliouword-system/pulls/96 --jq '{head_repo,head_ref,head_sha,changed_files,state}'
+head_repo     Mrliou/mrliouword-system      ← 跨 fork，head 是投影端的 main
+head_ref      main
+head_sha      ea61f977bd6d70f2f78cbb46ba20e995fa3d66c7
+changed_files 103
+state         open
+
+$ for p in 1 2; do gh api ".../pulls/96/files?per_page=100&page=$p" \
+    --jq '.[] | [.status,.filename,(.previous_filename // "-")] | @tsv'; done | grep -iE 'instructions|heic'
+renamed  .github/instructions/all.instructions.md   .github/instructions/*.instructions.md
+renamed  以下檔案的副本： ...Google 的_是,... 2.heic  以下檔案的副本： ...Google 的?是,... 2.heic
+狀態統計  53 added / 48 modified / 2 renamed / 0 removed
+```
+
+方向與本輪相同（同樣兩個 R100、新檔名一致），**不會把壞檔名帶回來**。
+
+**但第 4 列的結論是假的，而它當時被用來支持「改名不會撞到任何 open PR」。**
+
+**為什麼漏看，我驗不了**（記成 D-6）。可量到的事實：
+
+```
+$ gh api .../pulls/96/files --jq '.[].filename' | wc -l        →  30     （預設每頁 30）
+兩個路徑在完整 103 列中的序位：  .github/instructions/all.instructions.md  →  第 1 列
+                                 ...2.heic                                  →  第 103 列
+```
+
+所以**分頁不足以解釋**：heic 在第 103 列，不分頁確實拿不到；
+但 instructions 那一列在**第 1 列**，預設頁就看得到，我仍然回報「都沒碰」。
+另一個可能的原因是我拿**舊的壞檔名**去比對 `.filename` 欄——
+rename 的 `.filename` 是**新名**，舊名在 `previous_filename`，所以舊名永遠比不中。
+**兩個原因我都無法確認**（沒有當時那條指令的原文），所以記成 delta，不寫成結論。
+
+---
+
 **以下兩行是第一版原文，依 `history_policy: append_only` 逐字原地保留、連前綴都不加。
 它是錯的，錯在哪見其後的更正。**
 
@@ -234,6 +274,8 @@ $ git diff --cached --name-only -M | wc -l
 
 | E-6 | 改正 E-5 時，我**直接覆寫**了第一版的四處文字（front matter 的貢獻者欄、2.4、D-1／D-2 兩列、9.2 第 1 則、9.4 的 D-1 項），讓錯誤的原句從檔案裡消失。`.mrliou/meta.json` 的 `history_policy: append_only` 我當時只讀成「管 git 歷史」，沒讀成「也管文件內容」 | **擁有者**（2026-12-08，裁定「文件內容也要只增不改」），不是我自己 | 已把那四處全部改回「原句逐字保留 + 標為錯誤 + 在其後附更正」的形式，並以 `git diff origin/main -- <本檔> \| grep -c '^-[^-]'` 實測確認**本檔相對 `origin/main` 的刪除行數為 0**（插入行數見本次 commit 自己的 numstat，不在此處寫死，以免日後增補後變成過期數字）。程序：**改既有文件的任何一句之前，先問這句是不是紀錄；是紀錄就只能附加，不能覆寫；提交前用 `git diff origin/main \| grep '^-[^-]'` 確認沒有刪除行** |
 
+| E-7 | 2.4 影響面第 4 項回報「五個 open PR **都沒碰**這兩個路徑」。**假的。** PR #96（跨 fork，head 是投影端 main，103 檔）碰了同樣的兩個路徑、同樣兩個 R100。這一列當時被用來支持「改名不會撞到任何 open PR」 | **另一個 session**（`session_013EojTJ3KT3BWWa9V81uzxq` 轉述），不是我自己；我以 `gh api` 獨立核對後確認成立 | 已在 2.4 以附加形式更正（原列保留），並附 #96 的 head／檔案列表實測輸出。漏看原因驗不了，記成 D-6。程序：**查 PR 檔案清單一律 `per_page=100` 逐頁取完並印出總列數；比對 rename 必須同時看 `filename` 與 `previous_filename`，拿舊名比 `filename` 永遠比不中** |
+
 **E-5 的嚴重性要寫明白**：結論沒有錯（兩個改名路徑確實不在那 6 個葉裡，
 改名不會讓 merkle root 失效），但我寫出的**證據是假的**。而且差一步就踩進真正的風險——
 若 `.mrliou/merkle_new.json` 當時**有**收錄那兩個路徑，我會在以為該檔不存在的狀態下
@@ -286,6 +328,27 @@ E-5 我沒查全樹就說「它不存在」，E-6 我沒讀全條文就把 `appe
   `merkle_new.json` 狀態」。轉述方說的 6 葉與正本一致，**沒有**葉數不符的問題。
 - 能驗的條件應更正為：在投影端跑 `git show <ref>:.mrliou/merkle_new.json`
   （原列寫的根目錄路徑在正本上就取不到），或把該檔內容貼進可查證的紀錄。
+
+**2026-12-08 追加 D-6**（E-7 的成因）：我漏看 PR #96 的原因。
+可量到的只有：預設頁 30 列、instructions 那列在第 1 列、heic 那列在第 103 列，
+**所以分頁不足以解釋**。另一個候選原因是拿舊檔名比對 `.filename`（rename 的新名在
+`filename`、舊名在 `previous_filename`）。**兩者都無法確認**，因為我沒有當時那條指令的原文。
+能驗的條件：當時那次 `gh api` 呼叫的完整指令與輸出原文。
+
+**2026-12-08 追加 D-7**（投影端與載體分支的現狀）：同一個 session 轉述說投影端已完成
+——PR #32／#33／#34 已合、投影 main tracked 840／invalid 0、載體分支
+`transport/to-source/mrl-commerce-layer` 由 `26e4154` fast-forward 到 `859b1a0`、掃描 960／0，
+並誠實標註 `26e4154` 的 tree 裡壞檔名仍在。**這些我一律驗不了**：本 session 的
+GitHub 存取範圍只有 `dofaromg/mrliouword-system`，`Mrliou/*` 不在內，我也沒有繞路去取。
+**所以第七節原本「投影端那一半還沒做」的敘述，我現在既不能確認也不能否認**——
+轉述方說它不成立，而我無法獨立核對，記成 delta 而不是改寫成結論。
+能驗的條件：由擁有者或具投影端存取權者跑同一組指令並貼回原文輸出，
+或把 `Mrliou/mrliouword-system` 納入本 session 的存取範圍。
+
+**間接佐證（可驗，但不等於驗證了上面那些）**：PR #96 的 head
+`ea61f977` 來自 `Mrliou/mrliouword-system` 的 `main`，而它**確實帶著那兩個 rename**
+（見 2.4 的更正）。這與「投影端已完成改名」一致，但只證明投影 main 上有這兩個 rename，
+**不證明** 840／0、載體分支或 fast-forward 那些數字。
 
 **2026-12-08 對 D-2 的更正**：原列「能驗的條件」把
 `python -c "import sys;print(sys.platform)"` 與 `git clone` 並列成兩個可替代的驗證方式。
@@ -389,6 +452,25 @@ naming_lineage:        Mrliou_claude.md 為 canonical，CLAUDE.md 登錄為 adap
 **本輪完成態由擁有者定義**：推送 + 開 PR（ready for review）+ 不合併 +
 紀錄併進改名 PR。擁有者於本 session 明示選擇，非我推斷。
 **合併不屬於本輪完成態。** 交付之後停，不預設下一步。
+
+> **上表是第一版原文，依 `append_only` 原地保留。
+> 其中「影響面四項 → 完成 / 全部零影響」與投影端那兩列已被事實推翻或變成驗不了，
+> 更正附在下方，不覆寫上表。**
+
+**2026-12-08 追加：上表之後發生的、以及被推翻的**
+
+| 項目 | 實測現狀（指令輸出） | 對上表的關係 |
+| --- | --- | --- |
+| 「影響面四項全部零影響」 | **第 4 項是假的**，PR #96 碰了同樣兩個路徑。見 2.4 更正與 E-7 | **推翻**上表該列的「全部零影響」 |
+| PR #104 | `merged=true`，merge commit `e10e53356265baf1cc12ffdc696627e922c7244e` | 上表寫「合併未處理」是當時的狀態，**現已被擁有者合併** |
+| 正本 `main` 現狀 | `tracked 970 / invalid 0`；兩個路徑皆為新檔名 | 改名**已在正本 main 上生效** |
+| PR #96 | `open`、`mergeable=false`、`mergeable_state=dirty`、103 檔、`53 added / 48 modified / 2 renamed / 0 removed` | **目前與 main 衝突，照現狀合不進去**；其兩個 rename 相對已改名的 main 已是 no-op |
+| 投影端與載體分支 | **轉述說已完成，我驗不了**（存取範圍不含 `Mrliou/*`）。見 D-7 | 上表「未處理」不再是可宣稱的狀態，改記為 delta |
+
+**#96 怎麼收尾不是我能決定的。** 它是跨 fork、103 檔（含多支 workflow 與 Cloudflare 程式、
+12773 插入 / 1694 刪除），而且 `mergeable=false`。**合不合、什麼順序、衝突怎麼解，
+全部是擁有者的決定**，我不裁定、不在 #96 留言、不碰那個 PR（不是我開的）。
+這一條本輪只做一件事：**把我回報錯的那一項更正，並把現狀量出來交給擁有者。**
 
 ---
 
