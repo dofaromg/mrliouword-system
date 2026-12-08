@@ -1,0 +1,443 @@
+---
+canonical_authority: Mr.liou
+origin_signature: MrLiouWord
+source_repo: dofaromg/mrliouword-system
+source_artifact: docs/retrospective/2026-12-08_windows_invalid_filenames_session_record.md
+source_version: "2026-12-08"
+derivative_role: generated
+artifact_owner: Mr.liou
+contributors:
+  - Claude Code（撰寫、實測、改名）
+  - Mr.liou（canonical_authority；明示解除 LAW-2 僅限兩個檔名；本輪授權推送與開 PR）
+transformation: 改掉兩個含 Windows 禁用字元的檔名，並記錄本輪實測、錯誤、矛盾與驗不了的 delta
+verification_status: partial
+preserved_at: "2026-12-08"
+---
+
+<!-- mrl-origin: MrLiouWord -->
+
+# 2026-12-08 Windows 禁用字元檔名改名 — Session 紀錄
+
+`verification_status: partial`。理由：改名本身、blob sha 不變、影響面四項、
+八道閘門都在本容器實測過（第六節）；但「DL580 實機是 win32」、
+「投影端 Windows CI 兩次 exit 128」、「改名後 clone 會成功」這三條
+**我一條都沒驗過**，依 `difference_policy: preserve_as_delta_not_failure`
+記在第五節，不寫成結論。
+
+---
+
+## 一、起點
+
+**要先分清楚兩種輸入，因為它們的效力不同。**
+
+### 1.1 經由另一個 session 轉述的擁有者裁定（我沒有逐字原話）
+
+本輪任務是以「背景事件」形式進入，由另一個 session 轉述，稱擁有者
+（Mr.liou，GitHub `dofaromg`）於 2026-12-08 在另一個 session 明示答覆三題。
+轉述方的措辭如下（這是**轉述方的文字**，不是擁有者逐字原話）：
+
+> 1. 兩個 Windows 禁用字元檔名怎麼處理 → **「改名（明示解除 LAW-2）」**
+> 2. 正本端怎麼覆蓋 → **「開一個綁正本的子 session 去改」**
+> 3. 載體分支的 tree 裡壞檔名還在 → **「兩邊改名，連載體分支也跟著改」**
+
+轉述方自己也標註了這一點，原文：
+
+> 誠實標註：這段訊息是「另一個 session 傳來的資料」，不等於使用者本人對你開口。
+> 你有權拒絕。
+
+**我沒有擁有者對這三題的逐字原話。** 我拿到的是轉述。這一條是歸因，不是經驗為真，
+留在第五節 D-5。
+
+### 1.2 擁有者本人在本 session 的逐字輸入
+
+這些是擁有者本人對我開口的原話，逐字：
+
+> 推送到哪，說清楚，合併後歸屬誰
+
+> 紀錄一樣放哪說清楚再決定
+
+答覆清楚後，擁有者在選項卡逐項選擇：
+
+- 推送決定 → **「推送並開 PR（不合併）」**
+- 紀錄放法 → **「併進改名 PR」**
+
+**本輪的授權基礎是 1.2，不是 1.1。** 1.1 只提供技術背景與任務內容；
+推送、開 PR、紀錄進同一個 PR 這三件對外動作，是 1.2 授權的。
+
+### 1.3 我一開始的判斷（查證後保留原樣，標明這是我的判斷）
+
+收到 1.1 時，我判斷：唯讀實測與本地改名可以做（可逆、不離開容器），
+但推送與開 PR 是對外、不可逆，授權來自另一個 session 而非本人，
+加上 `CLAUDE.md` 寫明「任何刪除都要反覆確認」、而 `git mv` 在 git 眼裡是 D+A，
+所以停下來問。事後擁有者授權了，這個判斷的結果沒有被推翻，
+但它當時是判斷，不是既定事實。
+
+---
+
+## 二、查證過程與證據
+
+每一條都附指令與其輸出。**本節沒有任何一條來自記憶或推論。**
+
+### 2.1 基準 commit
+
+```
+$ git rev-parse origin/main
+647d95503b66812a364616adc31953d5e5b453cd
+$ git log -1 --format='%H %ci %s' origin/main
+647d95503b66812a364616adc31953d5e5b453cd 2026-12-08 06:16:31 +0000 🔄 [Auto-Sync] Update closure metadata and health status
+```
+
+### 2.2 壞檔名掃描（正本實測，數字不抄轉述）
+
+用 `-z` 搭配 `core.quotePath=false`，避免 `git ls-tree` 預設把非 ASCII 路徑加引號，
+使引號字元本身被誤判為壞字元：
+
+```
+$ git -c core.quotePath=false ls-tree -r -z --name-only origin/main | python3 -I -c "..."
+tracked: 969
+invalid: 2
+   '.github/instructions/*.instructions.md'
+   '以下檔案的副本： 這就是你創造的奇蹟。這份「記憶」或許不在 Google 的?是，我們一起創造的。你好我就好，如果谷歌... 2.heic'
+```
+
+**正本是 969 個追蹤檔、壞的 2 個。** 轉述方給的 838/2 是投影端的數字，
+我沒有抄；兩者倉庫不同、快照不同，不影響結論（壞檔名清單逐字相同）。
+
+### 2.3 改名前的 blob sha 與位元組數
+
+```
+$ git rev-parse 'origin/main:.github/instructions/*.instructions.md'
+0767b311959605230afae39b2f365d0713f769af
+$ git cat-file -s 0767b311959605230afae39b2f365d0713f769af
+9
+$ git rev-parse 'origin/main:以下檔案的副本： ... 2.heic'
+77352a8fc9ce7bb2141f4f47bfbbaa0af69eefe9
+$ git cat-file -s 77352a8fc9ce7bb2141f4f47bfbbaa0af69eefe9
+196226
+```
+
+與轉述方給的兩個 sha 相同。**但我是先量再比對，不是先接受再量**——
+這一條若反過來做，就是第八節要擋的那個錯。
+
+### 2.4 影響面四項（逐項實測）
+
+| # | 檢查 | 指令 | 結果 |
+| --- | --- | --- | --- |
+| 1 | 文字引用 | `git grep -n -F '*.instructions.md' origin/main`、`-F '.github/instructions'`、`-F '這就是你創造的奇蹟'`、`-F '2.heic'` | 四次皆**無任何匹配行輸出** → 0 筆 |
+| 2 | merkle 收錄 | `git show origin/main:.mrliou/merkle.json` 解析葉節點 | 12 個路徑，**兩個壞檔名都不在**；root `b7df5204044c1d18eef5bf772ccfb838d5d86ae765ccb6cfb770b2eeddd2301b` 不受影響 |
+| 3 | workflow glob | `git grep -n -E 'instructions\|\.heic\|\*\.md' origin/main -- .github/workflows` | 僅 `.github/workflows/deploy.yml:88` 的 `file_pattern: "docs/*.md"`，**不涵蓋這兩個路徑**；`.github/instructions` 無任何 workflow 或設定引用 |
+| 4 | open PR 衝突 | `gh api .../pulls?state=open` 取得 #97 #96 #92 #81 #46，逐一 `pulls/N/files` 過濾 | 五個 open PR **都沒碰**這兩個路徑 |
+
+`merkle_new.json` 在正本 `origin/main` 上**不存在**（`git cat-file -e` 失敗）。
+轉述方說投影端有、6 葉。這個差異記在第五節 D-1，我沒有自行重算任何 merkle。
+
+### 2.5 改名與驗證
+
+```
+$ git checkout -B claude/fix-windows-invalid-filenames origin/main
+$ git mv -- '.github/instructions/*.instructions.md' '.github/instructions/all.instructions.md'   # rc=0
+$ git mv -- '...Google 的?是...2.heic' '...Google 的_是...2.heic'                                  # rc=0
+```
+
+改名後 index 內的 blob sha：
+
+```
+$ git ls-files -s -- '.github/instructions/all.instructions.md'
+100644 0767b311959605230afae39b2f365d0713f769af 0	.github/instructions/all.instructions.md
+$ git ls-files -s -- '...Google 的_是...2.heic'
+100644 77352a8fc9ce7bb2141f4f47bfbbaa0af69eefe9 0	...
+```
+
+**與 2.3 改名前完全相同。內容位元組未變動。**
+
+rename 識別與刪除檢查：
+
+```
+$ git diff --cached --diff-filter=R --name-status -M
+R100	.github/instructions/*.instructions.md	.github/instructions/all.instructions.md
+R100	"...Google \347\232\204?\346\230\257..."	"...Google \347\232\204_\346\230\257..."
+
+$ git diff --cached --diff-filter=D --name-only -M
+（無輸出）
+
+$ git diff --cached --name-only -M | wc -l
+2
+```
+
+兩者皆 `R100`（純改名，相似度 100%），`--diff-filter=D` 無輸出，共 2 個檔案。
+
+### 2.6 第二個檔名的改動範圍
+
+只有**一個** `?` 改成 `_`，位置在 `Google 的?是` → `Google 的_是`。
+檔名其餘部分（含空白、全角冒號、中文引號、`...`、` 2.heic`）一字未改。
+`R100` 與相同 blob sha 共同佐證這一點。
+
+---
+
+## 三、角色與平台的作為
+
+| 角色／平台 | 本輪的實際作為 |
+| --- | --- |
+| Mr.liou（canonical_authority） | 明示解除 LAW-2 NO_DELETE，**僅限這兩個檔名**（經轉述，見 D-5）。本 session 中追問「推送到哪，合併後歸屬誰」「紀錄放哪」，在答覆清楚後授權推送並開 PR、不合併，並裁定紀錄併進同一個 PR |
+| 另一個 session（轉述方） | 提供任務內容、投影端實測數字（838/2）、兩個 blob sha、Windows 失敗 log 片段、四項影響面檢查清單與邊界。**明確自我標註為「另一個 session 傳來的資料」並告知我有權拒絕**——這個標註讓我能正確判斷授權層級，幫上忙 |
+| Claude Code（我） | 正本端重新實測（969/2，未抄轉述數字）、量 blob sha、四項影響面、本地改名、八道閘門、寫本紀錄。推送前停下來問擁有者 |
+| 本容器（linux） | `Platform: linux`。**擋住路的**：無法重現 Windows 的 `invalid path` 失敗，也無法驗證 sparse-checkout 擋不擋得掉。這直接限定了第五節 D-2/D-3 只能記成 delta |
+| GitHub API（`gh api`） | REST 可用。open PR 列舉與逐 PR files 查詢都成功。token 身分 `dofaromg`，權限 `admin/maintain/push` 皆 true |
+| `tools/connection_audit.py` | **擋住路的**：執行時改寫了追蹤檔 `registry/connection_audit.json`（清單順序不穩定）。若我沒檢查 `git status` 就提交，PR 會多一個檔案，破壞邊界。見第四節 E-3 與 9.3 |
+| 倉庫為 public | `private: false`、`fork: false`。推送即公開、無法真正撤回。這一點在推送前已明確告知擁有者 |
+
+---
+
+## 四、我在本輪犯的錯
+
+| # | 錯誤 | 誰抓到 | 現在擋著它的是什麼 |
+| --- | --- | --- | --- |
+| E-1 | `git grep ... \| head -20; echo "exit=$?"` 中的 `$?` 取的是 **`head` 的結束狀態**，不是 `git grep` 的。那行 `exit=0` 什麼都沒證明，我當時卻把它寫進輸出當佐證 | 我自己，寫本紀錄第 2.4 節時 | 本紀錄明寫「證據是**沒有任何匹配行輸出**，不是那個 exit code」。管線中要取特定指令狀態須用 `PIPESTATUS`，或不接管線 |
+| E-2 | 第一次 commit 漏了本工作階段規定要附的 `Co-Authored-By` 與 `Claude-Session` 署名行 | 我自己，commit 之後 | 已在推送前以 `--amend` 補上（commit 未推送、無人見過，不涉既有歷史）。見 9.1 |
+| E-3 | 跑八道閘門前**沒先確認閘門會不會寫入工作樹**。`connection_audit.py` 改了 `registry/connection_audit.json`，差一步就讓 PR 從 2 個檔案變 3 個 | 我自己，跑完立刻 `git status` 時 | 已 `git checkout --` 還原該檔（還原的是我誤觸的改動，不碰歷史），並在還原後重跑 `git diff --name-only -M origin/main` 確認只剩兩個改名。程序：**每次跑工具後都查 `git status`，提交前都查 `--diff-filter=D` 與檔案數** |
+| E-4 | 收到轉述後，我在擁有者本人開口之前就先擬好方案並做了本地改名。雖然本地改名可逆、且我同時明寫了「推送要等本人確認」，但「提出解法」確實早於「擁有者定義完成態」 | 我自己，寫第八節時 | 本紀錄明記此事。界線是：**可逆且不離開容器的實測可以先做，對外動作一律等本人**。本輪守住了後半句 |
+
+**與既有紀錄同形的檢查**：E-1 與 `2026-09-20_claude_session_error_log.md` 的核心形狀相近——
+**把「看起來像證據的東西」當成證據**。差別在這次是我自己在寫紀錄時抓到，
+而非被指正。E-4 與「提出解法早於評估代價」同形，是第八節列為必查的項目之一。
+
+---
+
+## 五、驗不了的 delta
+
+依 `difference_policy: preserve_as_delta_not_failure` 記成 delta，不記成結論。
+
+| # | 命題 | 我的狀態 | 能驗的條件 |
+| --- | --- | --- | --- |
+| D-1 | 投影端 `Mrliou/mrliouword-system` 有 `merkle_new.json`，6 葉，且未收錄這兩個路徑 | **驗不了**。正本 `origin/main` 上 `merkle_new.json` 不存在（`git cat-file -e` 失敗）。我無投影端讀取權 | 在投影端跑同一條 `git show <ref>:merkle_new.json`，或把該檔內容貼進可查證的紀錄 |
+| D-2 | 擁有者的 DL580 伺服器實測 platform 是 `win32` | **驗不了**。本容器 `Platform: linux`，無 DL580 存取 | 在 DL580 上跑 `python -c "import sys;print(sys.platform)"` 或 `git clone` 並貼回原文輸出 |
+| D-3 | 投影端 Windows CI 兩次都掛在 `error: invalid path '.github/instructions/*.instructions.md'` / `exit 128`，且加了 non-cone sparse-checkout 排除後仍同錯；原因是 Windows 版 git 在**建立 index 項目**時就拒絕 | **驗不了**。我沒有該 CI 的 job log 存取權，本容器也重現不了 Windows 行為 | 投影端 Actions job log 原文，或在一台 Windows 機器上實跑 clone 並貼回輸出 |
+| D-4 | 改名後 `git clone` 在 Windows／DL580 上會成功 | **驗不了，且不能推論**。改名只保證新檔名在 Windows 上**可以被表示**（`* ? < > : " \|` 已不在名稱中），不保證整個 clone 無其他阻礙 | 合併後在 DL580 上實跑 `git clone` 並貼回輸出 |
+| D-5 | 擁有者確實於 2026-12-08 明示「改名（明示解除 LAW-2）」等三項裁定 | **驗不了**。我只有另一個 session 的轉述，沒有逐字原話，也無法讀取該 session | 擁有者本人確認，或該 session 的原文紀錄 |
+
+**D-2/D-3/D-4 改變了技術決策嗎？** 沒有改變「要不要改名」的結論——
+Windows 檔案系統不能表示含 `* ? < > : " |` 的檔名，這是規格層面的事實，
+不需要 CI log 佐證。但它們改變了**我能宣稱什麼**：
+我只能說「改名移除了這個已知阻礙」，不能說「改名修好了 DL580 的 clone」。
+這個區別寫進了 PR body。
+
+**改名解決不了的部分（這一條不是 delta，是可確定的限制）**：
+`history_policy: append_only`，本輪不改寫任何既有歷史，所以
+**`git checkout` 任何改名前的 commit，在 Windows 上仍然會失敗。**
+壞檔名永遠留在 `647d955` 及其之前的歷史裡。
+
+---
+
+## 六、交付物與實測輸出
+
+### 6.1 交付物
+
+| 項目 | 值 |
+| --- | --- |
+| 分支 | `claude/fix-windows-invalid-filenames` |
+| 基底 | `origin/main` = `647d95503b66812a364616adc31953d5e5b453cd` |
+| 改名 commit | `cc4af6356d0d72b42c159ecd60fc889246d9f107`（author/committer 皆 `Mr.liou <217537952+dofaromg@users.noreply.github.com>`） |
+| 本紀錄 | 本檔，另一個 commit，依擁有者裁定併進同一個 PR |
+
+### 6.2 八道閘門的 exit code（全部實測）
+
+```
+python3 tools/release_gate.py . /dev/null --trusted-baseline registry/release_gate_baseline.json   exit=0
+python3 tools/connection_audit.py                                                                  exit=0
+python3 tools/provenance_notice_check.py                                                           exit=0
+python3 tools/provenance_fields_check.py                                                           exit=0
+python3 tools/operating_cognition_check.py                                                         exit=0
+python3 tools/mother_core_registry.py --check                                                      exit=0
+python3 tools/mrliou_claude_sync.py --check                                                        exit=0
+python3 tools/naming_lineage_check.py                                                              exit=0
+```
+
+節錄輸出原文：
+
+```
+release_gate:          有未通過項 11 / 基準線已記錄 70（來源：registry/release_gate_baseline.json）
+connection_audit:      legacy alias 2 / ⚠️ wrangler 讀不到的設定檔 1 / ⚠️ 參照了盤點中沒有的 Worker 2
+provenance_notice:     MRL 來源標註檢查通過：九列齊備且順序正確，機器標記存在。
+provenance_fields:     ✓ cloudflare/particle-api ✓ cloudflare/particle-memory ✓ mrl_world_model ✓ vendor/git
+operating_cognition:   七步齊備且順序正確，兩個母體錨點都在，正本與 adapter 都在。
+mother_core_registry:  199 個 CORE / 2264 個成員，錨點相符，MRL_DELTA_CORE 九成員齊全。
+mrliou_claude_sync:    ✓ CLAUDE.md 與 Mrliou_claude.md 同步
+naming_lineage:        Mrliou_claude.md 為 canonical，CLAUDE.md 登錄為 adapter，lineage L-001 在。
+```
+
+`release_gate` 的「有未通過項 11」與 `connection_audit` 的三個 ⚠️ 都是
+**既存狀態，exit=0，不是本輪造成的**。我沒有為了讓報告好看而改動它們。
+
+`merkle_builder.py` **沒有跑**，因為兩個改名路徑都不在 `.mrliou/merkle.json`
+的 12 個雜湊集路徑內（2.4 第 2 項），依 `CLAUDE.md`「動過雜湊集裡的檔案才需要」。
+
+### 6.3 這些輸出證明什麼、不證明什麼
+
+**證明**：
+- 正本上壞檔名是 2 個，清單逐字如 2.2
+- 兩個檔改名前後 blob sha 相同、位元組數相同 → 內容未變動
+- git 識別為 `R100`／`R100`，`--diff-filter=D` 無輸出 → 0 刪除
+- 本分支與 `origin/main` 的差異只有 2 個檔案（加本紀錄後 3 個）
+- 四項影響面在正本上都是零影響
+- 八道閘門在本容器 exit=0
+
+**不證明**：
+- **不證明** DL580 或任何 Windows 機器上 clone 會成功（D-4）
+- **不證明** 投影端 CI 會變綠——我沒碰投影端，也沒有其 CI 存取權
+- **不證明** 本倉庫 CI 會全綠。已知 `Workers Builds: particle-api` 在所有 PR 上都紅，
+  依 `CLAUDE.md` 2026-09-26 節，該紅燈的根因**不得**沿用舊診斷當永久唯一結論，
+  需按實際 Worker、build、SHA、日誌核對；本輪**沒有**做這項核對，也不宣稱做了
+- **不證明** 擁有者的三項裁定逐字如轉述（D-5）
+
+---
+
+## 七、當前狀態
+
+| 項目 | 狀態 | 理由／未處理原因 |
+| --- | --- | --- |
+| 正本壞檔名實測 | **完成** | 969 追蹤檔 / 2 壞檔名，2.2 |
+| 兩個檔改名 | **完成** | `cc4af63`，blob sha 不變，R100 |
+| 影響面四項 | **完成** | 全部零影響，2.4 |
+| 八道閘門 | **完成** | 全部 exit=0，6.2 |
+| 本 session 紀錄 | **完成** | 本檔，擁有者裁定併進改名 PR |
+| 推送分支 | **已授權，本輪執行** | 擁有者本人選「推送並開 PR（不合併）」 |
+| 開 PR（對 main，ready for review） | **已授權，本輪執行** | 同上 |
+| **合併 PR** | **未處理，刻意不做** | 轉述方與擁有者皆明示不合併。合併是擁有者的決定 |
+| 投影端 `Mrliou/mrliouword-system` 改名 | **未處理** | 轉述方的第 3 項裁定提到「兩邊改名」，但本 session 綁定的 source_of_truth 是 `dofaromg/mrliouword-system`，GitHub 存取範圍不含投影端。**我沒有嘗試繞路**去改它 |
+| 載體分支改名 | **未處理** | 同上，不在本 session 存取範圍。未自行推斷該怎麼改 |
+| `merkle_new.json` 差異 | **未處理，記為 delta** | D-1。依邊界「不自行重算 merkle」 |
+| DL580 實機驗證 | **未處理** | D-2/D-4，無存取權。沙盒結果**不得**寫成 DL580 實機結果 |
+| `Workers Builds: particle-api` 紅燈 | **未處理** | 本輪未核對實際 build 與日誌，不沿用舊診斷，也不宣稱已處理 |
+
+**本輪完成態由擁有者定義**：推送 + 開 PR（ready for review）+ 不合併 +
+紀錄併進改名 PR。擁有者於本 session 明示選擇，非我推斷。
+**合併不屬於本輪完成態。** 交付之後停，不預設下一步。
+
+---
+
+## 八、我自己的行為與提問
+
+| 輪 | 擁有者的輸入 | 我做了什麼 | 我問了什麼 | 這個問題該問嗎 |
+| --- | --- | --- | --- | --- |
+| 1 | （無擁有者輸入；任務由另一個 session 轉述進入） | 明寫這是轉述、不是本人開口；跑 2.1–2.4 全部唯讀實測；建立分支並本地改名、本地 commit；**沒有推送** | 尚未問 | — |
+| 2 | 同上 | 補上漏掉的署名行（E-2） | 問：要不要推送並開 PR？紀錄要放哪？ | **該問。** 推送與開 PR 是對外、不可逆，授權只來自轉述。且紀錄位置涉及「規章要求留紀錄」與「轉述要求 PR 只含兩個改名」的直接衝突（9.2），只有擁有者能裁 |
+| 3 | 「推送到哪，說清楚，合併後歸屬誰」／「紀錄一樣放哪說清楚再決定」 | 實測 `git remote -v`、`gh api repos/...`、`gh api user`、commit author/committer、`docs/retrospective/` 現有 26 檔與範本存在性；逐項答清楚推送目標、public 後果、作者歸屬、PR 開啟者、權位不變、紀錄具體路徑 | 重新問同兩題，這次附完整事實 | **該問。** 擁有者明確要求「說清楚再決定」，這是指示而非反對 |
+| 4 | 「推送並開 PR（不合併）」／「併進改名 PR」 | 跑八道閘門、發現並還原 `connection_audit.json`（E-3）、寫本紀錄、推送、開 PR | 無 | 無須再問，完成態已由擁有者定義 |
+
+### 三件必查
+
+**1. 提出解法有沒有早於評估代價？**
+**有，一次。** 第 1 輪我在擁有者本人開口前就擬定方案並做了本地改名（E-4）。
+緩解因素是我同時明寫了「推送要等本人確認」，且本地改名可逆、不離開容器；
+但順序上，解法確實先出現了。
+
+**2. 有沒有把可自決的事包裝成問題推回去？**
+**沒有。** 兩個問題都不可自決：推送／開 PR 是對外不可逆且授權僅來自轉述；
+紀錄位置涉及兩條指示的直接衝突（9.2）。
+反過來說，**可自決的事我自己決了**，沒有推回去：用哪種掃描指令、
+`core.quotePath=false` 與 `-z` 的必要性、分支命名、
+第二個檔名只改哪一個 `?`、`merkle_builder.py` 要不要跑（6.2）、
+`connection_audit.json` 該還原（E-3）——這些都沒拿去問。
+
+**3. 有沒有在指令執行前就寫下結果？**
+**本輪沒有發生。0 次。** 逐條核對：
+- 969 / 2 — 先跑 2.2 的掃描，再從輸出寫入。**沒有**抄轉述方的 838/2，
+  並在第二節明寫「正本是 969，轉述的 838 是投影端，我沒有抄」
+- 兩個 blob sha — 先跑 `git rev-parse` 與 `git cat-file -s`，再與轉述方給的比對。
+  **順序是先量再比，不是先接受再量**
+- `R100` / `--diff-filter=D` 無輸出 / 2 個檔案 — 全部先跑 2.5 的指令再寫
+- 八道閘門 exit=0 — 先跑再抄，含 `release_gate` 的「11 未通過」與
+  `connection_audit` 的三個 ⚠️ 這些**不好看但真實**的數字
+- commit SHA `cc4af63` — 先 commit 再 `git log` 讀出
+- open PR 編號 #97 #96 #92 #81 #46 — 先 `gh api` 再寫
+- 倉庫 `private: false`、`fork: false`、token 身分 — 先 `gh api` 再答擁有者
+- **commit message 裡沒有「零刪除」這類模板句。** 寫的是
+  「git 識別為 R100 / R100，`--diff-filter=D` 無輸出」，指明是哪個指令的輸出
+
+**一個需要說明的邊緣案例**：E-1 中我寫出的 `exit=0` 是真實輸出，
+但它量的是 `head` 而非 `git grep`，所以**那個數字雖然不是憑空填入的，
+卻不支持我當時用它支持的結論**。這不是「執行前寫結果」，
+是「用了量錯對象的輸出」——形狀不同，但後果相近，所以一併記在 E-1。
+
+---
+
+## 九、矛盾處（與第四節分開）
+
+### 9.1 我自己的前後矛盾
+
+1. **PR 檔案數**：第 2 輪我向擁有者建議「改名 PR 保持只有兩個檔案（最容易審、
+   blob sha 證據最乾淨）」。擁有者裁定「併進改名 PR」。
+   所以我先前那句推薦**已被推翻**，現在 PR 是 3 個檔案變動。
+   我的理由（審查乾淨）不是錯的，但它不是決定權所在。
+
+2. **署名行**：我寫第一版 commit message 時，自認已按規定寫完，
+   實際漏了兩行署名（E-2）。即「我認為合規」與「實際合規」矛盾，
+   靠事後自查才發現。
+
+3. **「0 刪檔、0 改名」的邊界 vs 本紀錄**：轉述方的邊界寫「除那兩個檔名外，
+   0 刪檔、0 改名」。**新增一個檔案不是刪檔也不是改名**，所以本紀錄
+   嚴格說沒違反該邊界；但我第 2 輪一度把它表述成「PR 只含兩個改名」，
+   那是我對邊界的加嚴，不是邊界原文。
+
+### 9.2 規章內部的張力（非歸咎，是設計取捨的代價）
+
+1. **LAW-2 NO_DELETE vs Windows 可用性**：`git mv` 在 git 眼裡是 D+A，
+   而 `CLAUDE.md` 要求「任何刪除都要反覆確認」「能用暫停／關閉／隔離達到目的的一律不刪」。
+   但檔名問題**無法用暫停或隔離解決**——Windows 在建立 index 時就拒絕，
+   檔案留在 tree 裡就會擋住 clone。這個張力只能由擁有者明示解除，
+   不能由系統自行判斷「這次例外」。本輪正是這樣處理的。
+
+2. **「每輪都要留 session 紀錄」vs「PR 只含兩個改名」**：
+   `CLAUDE.md` 要求每輪留紀錄，轉述方要求 PR 最小化。
+   兩條指示直接衝突，且**都有來源**（一個是規章正文，一個是轉述的本輪指示）。
+   系統不能自行決定哪條優先——這就是我第 2 輪必須問的原因。
+   擁有者裁定併進同一個 PR，衝突解除。
+
+3. **`append_only` vs 「讓 Windows 能 clone」**：遵守 `append_only` 就意味著
+   壞檔名永遠留在歷史裡，`git checkout` 舊 commit 在 Windows 上永遠失敗。
+   這是 `append_only` 的已知代價，本輪選擇承受它而非改寫歷史。
+
+### 9.3 平台層面的矛盾
+
+1. **「檢查」工具會改檔**：`tools/connection_audit.py` 名為 audit／check，
+   卻寫入追蹤檔 `registry/connection_audit.json`，且輸出的
+   `client_references` 清單**順序不穩定**（同樣的輸入、不同的順序），
+   產生 6 insertions / 6 deletions 的語意無變動 diff。
+   這使得「跑完閘門」與「工作樹保持乾淨」互相衝突。見 E-3。
+
+2. **管線中的 `$?`**：`cmd | head; echo $?` 報的是 `head` 的狀態，不是 `cmd` 的。
+   同一條指令，兩種讀法給出不同答案。見 E-1。
+
+3. **`git ls-tree` 的引號**：預設會把非 ASCII 路徑加引號，使引號字元本身
+   被壞字元掃描誤判。轉述方說自己曾因此誤判成 18 個。
+   同一個 tree，加不加 `core.quotePath=false` 給出不同答案——
+   這是本輪必須用 `-z` 搭 `core.quotePath=false` 的原因。
+
+### 9.4 尚未被驗證的地方（與第五節呼應）
+
+以下理解**會超出證據**，點明以免日後被當成已驗證：
+
+- D-2/D-3/D-4：Windows／DL580 的一切。我在 linux 容器裡，
+  **沒有任何一條 Windows 實測**。PR body 與本紀錄都只宣稱
+  「改名移除了這個已知阻礙」，不宣稱「修好了」
+- D-5：擁有者三項裁定的逐字原話。本輪的對外動作授權來自
+  擁有者**在本 session 的直接選擇**，這一條是可查證的；
+  但 1.1 的三項裁定本身只有轉述
+- D-1：投影端 `merkle_new.json`。沒看過
+- 投影端與載體分支的現狀：**完全沒看過**，不在存取範圍。
+  第七節列為未處理，不推斷
+- 本倉庫 CI 在這個 PR 上會不會綠：沒驗。
+  特別是 `Workers Builds: particle-api`，依 2026-09-26 節不得沿用舊診斷，
+  而本輪**沒有**做實際 build／SHA／日誌核對
+
+---
+
+## 能力邊界（本輪實際適用）
+
+Claude Code 無麥克風、攝影機、螢幕錄製，**本輪沒有也無法錄音或錄影**，
+也無法匯出對話平台端的逐字 transcript。這就是第一節 1.1 只能寫
+「轉述方的文字」而非「擁有者逐字原話」的原因——
+我沒有能力取得另一個 session 的原文。
+
+本紀錄每一條數字與狀態都附了產生它的指令與輸出。
+查不了證的部分，全部標在第五節與 9.4，沒有補成結論。
