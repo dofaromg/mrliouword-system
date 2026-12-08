@@ -43,6 +43,11 @@ MRL-DL580 / MRL_Mother    → 同上
 
    離線的話加 `--no-clone`（clone 測試會被記成 `not_attempted`，不會記成失敗）。
 
+   > **但 `--no-clone` 的收據關不掉 D-4。** 它只記 `not_attempted`，
+   > 而「沒執行」不是「已驗證」。要關 D-4 必須**不加 `--no-clone`** 跑一次。
+   > 腳本的結尾訊息與收據都會依實測結果直說 D-4 是已關閉還是仍未解決，
+   > 不會因為產出了收據就宣稱關掉。
+
 3. 它會產生兩個收據檔（**只新增，不改也不刪任何既有檔案**）：
 
    ```
@@ -83,8 +88,21 @@ session 紀錄第五節有四條驗不了的 delta，其中兩條**只需要在 
 ```
 改名後 + checkout        應成功      ← 這才是 D-4 要的
 改名前 + checkout        應失敗      ← 歷史不改寫的代價，壞檔名永遠留在舊 commit
-改名前 + --no-checkout   應成功      ← clone 不建工作樹就不受檔名限制
+改名前 + --no-checkout   應成功      ← 且刻意不跑 checkout，證明不建工作樹就不受檔名限制
 ```
+
+**D-4 要關閉的條件，只有一個**：第一組（改名後 + checkout）實際跑到 checkout
+且回傳 0。其餘情形都不算：
+
+| 實測 outcome | D-4 |
+| --- | --- |
+| `checkout_succeeded` | **關閉**（並附工作樹掃描：走了幾檔、幾個禁用字元檔名） |
+| `checkout_failed` | **關閉，但結論是否定的**——改名後仍簽不出來 |
+| `clone_failed` / `fetch_failed` | **仍未解決**——根本沒走到 checkout，不能據此判定 |
+| 未執行（`--no-clone`） | **仍未解決**——要重跑一次，不加 `--no-clone` |
+
+**暫存 clone 一律保留，腳本不刪任何東西。** 規章的刪除限制明確涵蓋
+「暫存檔、測試副本」，所以三個暫存 clone 的路徑會寫進收據，由你決定何時清。
 
 第三組是 CodeRabbit 指出、我確認成立的那一則：**檔名限制擋的是 checkout，
 不是「每一種 clone」**。紀錄裡原本寫得太絕對，待修清單第 1 項就是它。
@@ -131,6 +149,7 @@ sys.platform = linux
 改名前 + checkout       → checkout_succeeded，工作樹裡有 2 個禁用字元檔名
                           （Linux 放得下這種檔名，Windows 放不下——
                            所以這一組只有在 Windows 上跑才有意義）
-改名前 + --no-checkout  → checkout_succeeded
+改名前 + --no-checkout  → clone_no_checkout_succeeded，工作樹只有 .git、
+                          git ls-files 列出 0 檔（實測，證明真的沒簽出）
 紀錄檔 sha256 比對      → 相符
 ```

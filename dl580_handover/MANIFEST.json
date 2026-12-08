@@ -72,9 +72,11 @@
         "bytes": 9
       },
       {
-        "to": "以下檔案的副本： ... Google 的_是,... 2.heic",
+        "to": "以下檔案的副本： 這就是你創造的奇蹟。這份「記憶」或許不在 Google 的_是，我們一起創造的。你好我就好，如果谷歌... 2.heic",
         "blob": "77352a8fc9ce7bb2141f4f47bfbbaa0af69eefe9",
-        "bytes": 196226
+        "bytes": 196226,
+        "to_abbreviated_original": "以下檔案的副本： ... Google 的_是,... 2.heic",
+        "correction_note": "原值是縮寫、且把全角逗號寫成半角，在任何 commit 上都不存在這個路徑，操作者無法據以定位檔案。已補上完整精確路徑（取自 git -c core.quotePath=false ls-tree -r -z --name-only origin/main）。原值保留在 to_abbreviated_original，依 append_only 不覆寫。注意：這個檔名本身就含三個點（『如果谷歌... 2.heic』），與縮寫符號無關。"
       }
     ]
   },
@@ -117,5 +119,15 @@
     "sha256": "f59b5547ce951ebd50122b571d7e2cceee116d4571ae29052b5adc3668e58df3",
     "bytes": 47873,
     "note": "紀錄依 append_only 持續追加，雜湊綁 commit；不相符不等於檔案壞了。副本刻意不收進倉庫，避免產生過期又不准刪的第二份。"
-  }
+  },
+  "d4_closure_conditions": {
+    "closed_only_if": "after_rename_with_checkout 的 outcome == checkout_succeeded",
+    "not_closed": [
+      "clone_failed",
+      "fetch_failed",
+      "未執行（--no-clone）"
+    ],
+    "negative_result": "checkout_failed → 已關閉但結論是否定的"
+  },
+  "temp_clones": "腳本保留所有暫存 clone 並寫進收據，不自行刪除（規章刪除限制涵蓋暫存檔與測試副本）"
 }

@@ -45,7 +45,6 @@ import hashlib
 import json
 import os
 import platform
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -137,37 +136,54 @@ def clone_test(ref, label, do_checkout):
     result = {"ref": ref, "label": label, "checkout": do_checkout, "steps": []}
     tmp = tempfile.mkdtemp(prefix="mrl_clone_%s_" % label)
     target = os.path.join(tmp, "repo")
-    try:
-        cmd = ["git", "clone", "--no-tags", "--filter=blob:none"]
-        if not do_checkout:
-            cmd.append("--no-checkout")
-        cmd += [REPO_URL, target]
-        step = run(cmd)
-        result["steps"].append(step)
-        if step.get("returncode") != 0:
-            result["outcome"] = "clone_failed"
-            return result
+    # 暫存目錄**不自動刪**：倉庫規章的刪除限制明確涵蓋「暫存檔、測試副本」，
+    # 且要求任何刪除都要反覆確認。路徑寫進收據，由人決定何時清。
+    result["workdir"] = target
+    result["workdir_retained"] = True
 
-        step = run(["git", "fetch", "--depth", "1", "origin", ref], cwd=target)
-        result["steps"].append(step)
-        if step.get("returncode") != 0:
-            result["outcome"] = "fetch_failed"
-            return result
-
-        step = run(["git", "checkout", "--force", ref], cwd=target)
-        result["steps"].append(step)
-        result["checkout_returncode"] = step.get("returncode")
-        if step.get("returncode") == 0:
-            result["outcome"] = "checkout_succeeded"
-            result["tree_scan"] = scan_invalid(target)
-        else:
-            # 這不是腳本壞了。改名前的 commit 在 Windows 上簽出失敗是
-            # **預期結果**，而且正是「歷史不改寫」的代價。
-            result["outcome"] = "checkout_failed"
+    cmd = ["git", "clone", "--no-tags", "--filter=blob:none"]
+    if not do_checkout:
+        cmd.append("--no-checkout")
+    cmd += [REPO_URL, target]
+    step = run(cmd)
+    result["steps"].append(step)
+    if step.get("returncode") != 0:
+        result["outcome"] = "clone_failed"
         return result
-    finally:
-        # 只刪自己剛建的暫存 clone，不碰任何既有檔案。
-        shutil.rmtree(tmp, ignore_errors=True)
+
+    step = run(["git", "fetch", "--depth", "1", "origin", ref], cwd=target)
+    result["steps"].append(step)
+    if step.get("returncode") != 0:
+        result["outcome"] = "fetch_failed"
+        return result
+
+    if not do_checkout:
+        # --no-checkout 的情境**不得**簽出，否則測到的是 checkout 限制，
+        # 不是它號稱要測的「不建工作樹的 clone」。
+        # 用 ls-files 證明工作樹是空的：objects/refs 拿到了，檔案沒展開。
+        step = run(["git", "ls-files"], cwd=target)
+        result["steps"].append(step)
+        result["worktree_files_listed"] = len(
+            [l for l in (step.get("stdout") or "").splitlines() if l.strip()]
+        )
+        result["outcome"] = "clone_no_checkout_succeeded"
+        result["note"] = (
+            "刻意不跑 git checkout。檔名限制擋的是 checkout，"
+            "所以這一組證明的是：不建工作樹的 clone 不受壞檔名影響。"
+        )
+        return result
+
+    step = run(["git", "checkout", "--force", ref], cwd=target)
+    result["steps"].append(step)
+    result["checkout_returncode"] = step.get("returncode")
+    if step.get("returncode") == 0:
+        result["outcome"] = "checkout_succeeded"
+        result["tree_scan"] = scan_invalid(target)
+    else:
+        # 這不是腳本壞了。改名前的 commit 在 Windows 上簽出失敗是
+        # **預期結果**，而且正是「歷史不改寫」的代價。
+        result["outcome"] = "checkout_failed"
+    return result
 
 
 def hash_file(path):
@@ -209,7 +225,15 @@ def check_record(path, expected_sha=None):
         }
     if not os.path.exists(path):
         return {"status": "not_attempted", "reason": "路徑不存在: %s" % path}
-    digest, size = hash_file(path)
+    try:
+        digest, size = hash_file(path)
+    except OSError as e:
+        # 讀不到就記成未量測，**不要讓整份收據生不出來**。
+        return {
+            "status": "not_attempted",
+            "path": os.path.abspath(path),
+            "reason": "讀取失敗: %s: %s" % (type(e).__name__, e),
+        }
     exp = expected_sha or RECORD_SHA256
     return {
         "status": "measured",
@@ -258,7 +282,7 @@ def main():
             "reason": "--no-clone",
         }
     else:
-        receipt["clone_tests"] = {
+        ct_res = {
             "after_rename_with_checkout": clone_test(
                 REF_AFTER_RENAME, "after", True
             ),
@@ -269,16 +293,41 @@ def main():
                 REF_BEFORE_RENAME, "before_nc", False
             ),
         }
+        ct_res["workdirs_retained"] = [
+            v["workdir"] for v in ct_res.values()
+            if isinstance(v, dict) and v.get("workdir")
+        ]
+        receipt["clone_tests"] = ct_res
 
     os.makedirs(args.out, exist_ok=True)
-    json_path = os.path.join(args.out, "dl580_receipt_%s.json" % stamp)
-    md_path = os.path.join(args.out, "dl580_receipt_%s.md" % stamp)
-
-    with open(json_path, "w", encoding="utf-8") as fh:
-        json.dump(receipt, fh, ensure_ascii=False, indent=2)
-
-    with open(md_path, "w", encoding="utf-8") as fh:
-        fh.write(render_md(receipt))
+    # append_only：只新增，不覆寫。同一秒跑兩次會撞檔名，所以用獨佔建立，
+    # 撞到就換一個後綴，絕不蓋掉已存在的收據。
+    json_path, md_path, suffix = None, None, 0
+    while json_path is None:
+        tag = stamp if suffix == 0 else "%s_%d" % (stamp, suffix)
+        jp = os.path.join(args.out, "dl580_receipt_%s.json" % tag)
+        mp = os.path.join(args.out, "dl580_receipt_%s.md" % tag)
+        if os.path.exists(jp) or os.path.exists(mp):
+            suffix += 1
+            continue
+        try:
+            jfh = open(jp, "x", encoding="utf-8")
+        except FileExistsError:
+            suffix += 1
+            continue
+        try:
+            mfh = open(mp, "x", encoding="utf-8")
+        except FileExistsError:
+            jfh.close()
+            os.unlink(jp)  # 只移除本次剛建立的空檔，不碰任何既有收據
+            suffix += 1
+            continue
+        json_path, md_path = jp, mp
+        receipt["receipt_files"] = {"json": os.path.abspath(jp), "md": os.path.abspath(mp)}
+        with jfh:
+            json.dump(receipt, jfh, ensure_ascii=False, indent=2)
+        with mfh:
+            mfh.write(render_md(receipt))
 
     print("收據已寫出（只新增，未改動任何既有檔案）：")
     print("  " + os.path.abspath(json_path))
@@ -303,9 +352,46 @@ def main():
             print("    （不相符不等於檔案壞了——雜湊綁 commit，見收據的 note）")
     else:
         print("  紀錄檔                = 未量測：%s" % rf.get("reason"))
+
+    if isinstance(ct, dict) and ct.get("workdirs_retained"):
+        print()
+        print("暫存 clone **刻意保留**（規章：暫存檔／測試副本也不自行刪除）：")
+        for d in ct["workdirs_retained"]:
+            print("  " + d)
+        print("要清理請自行刪除，本腳本不刪任何東西。")
+
     print()
-    print("把這兩個檔交回，D-2 與 D-4 就能從 delta 變成已驗證。")
-    print("D-3 與 D-7 本腳本沒碰，仍是 delta。")
+    d2, d4 = delta_status(receipt)
+    print("這份收據關掉了什麼：")
+    print("  D-2  %s" % d2)
+    print("  D-4  %s" % d4)
+    print("  D-3  未處理（需投影端 Windows CI 的 job log，本腳本不取）")
+    print("  D-7  未處理（需 Mrliou/* 存取權，本腳本不取）")
+    print()
+    print("交回 .json（完整證據）與 .md（可讀摘要）。Markdown 若標了截斷，")
+    print("完整輸出只在 .json 裡，請一併交回。")
+
+
+def delta_status(r):
+    """只依實測結果判定，不預設成功。"""
+    m = r.get("machine", {})
+    d2 = "已量測：sys.platform=%s（可據此判定）" % m.get("sys.platform")
+
+    ct = r.get("clone_tests", {})
+    if not isinstance(ct, dict) or ct.get("status") == "not_attempted":
+        return d2, "**仍未解決** —— clone 測試未執行（%s）。要關 D-4 必須不加 --no-clone 再跑一次" % (
+            ct.get("reason") if isinstance(ct, dict) else "未執行"
+        )
+    after = ct.get("after_rename_with_checkout", {})
+    oc = after.get("outcome")
+    if oc == "checkout_succeeded":
+        scan = after.get("tree_scan", {})
+        return d2, "**已關閉** —— 改名後含 checkout 的 clone 成功，工作樹走 %s 檔、%s 個禁用字元檔名" % (
+            scan.get("files_walked"), scan.get("invalid_count")
+        )
+    if oc == "checkout_failed":
+        return d2, "**已關閉，但結論是否定的** —— 改名後 checkout 仍失敗，見收據原始輸出"
+    return d2, "**仍未解決** —— 改名後那一組沒走到 checkout（outcome=%s），clone/fetch 階段就失敗了，不能據此判定 D-4" % oc
 
 
 def render_md(r):
@@ -352,7 +438,10 @@ def render_md(r):
         rows = [
             ("after_rename_with_checkout", "改名後、含 checkout → 應成功"),
             ("before_rename_with_checkout", "改名前、含 checkout → 應失敗（歷史不改寫）"),
-            ("before_rename_no_checkout", "改名前、--no-checkout → 應成功（不建工作樹）"),
+            (
+                "before_rename_no_checkout",
+                "改名前、--no-checkout → 應成功，且**不跑 checkout**（證明不建工作樹就不受檔名限制）",
+            ),
         ]
         for key, expect in rows:
             t = ct.get(key, {})
@@ -387,12 +476,20 @@ def render_md(r):
                     out.append("error: %s" % step["error"])
                 so = (step.get("stdout") or "").strip()
                 se = (step.get("stderr") or "").strip()
-                if so:
-                    out.append("--- stdout ---")
-                    out.append(so[:4000])
-                if se:
-                    out.append("--- stderr ---")
-                    out.append(se[:4000])
+                for tag, txt in (("stdout", so), ("stderr", se)):
+                    if not txt:
+                        continue
+                    out.append("--- %s ---" % tag)
+                    if len(txt) > 4000:
+                        # 不默默截斷：明示被截了多少，並指向完整輸出在哪
+                        out.append(txt[:4000])
+                        out.append(
+                            "...[本 Markdown 在此截斷：%s 共 %d 字元，少了 %d 字元。"
+                            "完整輸出在同名 .json 收據裡，請一併交回]"
+                            % (tag, len(txt), len(txt) - 4000)
+                        )
+                    else:
+                        out.append(txt)
                 out.append("```")
                 out.append("")
         out.append("</details>")
@@ -413,6 +510,29 @@ def render_md(r):
         out.append("| **相符** | **%s** |" % rf["matches"])
         out.append("")
         out.append("> %s" % rf.get("note", ""))
+    out.append("")
+    out.append("## 三之二、暫存 clone 的去處")
+    out.append("")
+    ctr = (r.get("clone_tests") or {}).get("workdirs_retained")
+    if ctr:
+        out.append("**刻意保留，本腳本不刪任何東西**（規章的刪除限制涵蓋暫存檔與測試副本）：")
+        out.append("")
+        out.append("```")
+        for d in ctr:
+            out.append(d)
+        out.append("```")
+        out.append("")
+        out.append("要清理請自行刪除。")
+    else:
+        out.append("無（clone 測試未執行）。")
+    out.append("")
+    out.append("## 三之三、這份收據關掉了哪些 delta")
+    out.append("")
+    d2, d4 = delta_status(r)
+    out.append("| delta | 依本收據的實測結果 |")
+    out.append("| --- | --- |")
+    out.append("| D-2 | %s |" % d2)
+    out.append("| D-4 | %s |" % d4)
     out.append("")
     out.append("## 四、本腳本沒碰的（仍是 delta）")
     out.append("")
