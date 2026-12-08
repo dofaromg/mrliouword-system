@@ -1,0 +1,136 @@
+# DL580 建檔存檔包（2026-12-08 Windows 禁用檔名這一輪）
+
+> 擁有者 2026-12-08 裁定：**「完成即停止要連上 dl580 本地伺服器建檔存檔保存才算完成」。**
+> 所以本輪**尚未完成**。這個資料夾是為那一步準備的交付包。
+
+## 為什麼不是我直接存進去
+
+寫這一包的 Claude session 跑在**雲端容器**裡，碰不到 DL580 的檔案系統。
+實測過的存取狀況（不是推測）：
+
+```
+MRL-DL580 / ProgramData   → 在 Remote Control 清單裡，但不提供給雲端 session
+MRL-DL580 / MRL_Mother    → 同上
+可用資料夾                 → 0 個
+```
+
+兩個資料夾都回報 `not_available`。**原因不確定**，所以下面列的排除方向不保證
+能讓雲端 session 用到它。已知的候選原因：該資料夾在家目錄下的隱藏目錄內、
+那台機器的 Claude 需要更新到能提供該位置的版本、或該機器不允許雲端 session
+執行指令。
+
+**我沒有用沙盒結果冒充 DL580 的結果，也沒有假裝存檔已完成。**
+
+## 兩條路，選一條
+
+### 路線 A：在 DL580 上自己跑（不需要雲端連線）
+
+1. 把這整個 `dl580_handover/` 資料夾複製到 DL580 上要存檔的位置
+   （例如 `MRL_Mother` 底下）。
+2. 在 DL580 上開終端機，`cd` 到該資料夾，跑：
+
+   ```
+   python verify_on_dl580.py
+   ```
+
+   省略 `--record` 時它會自己往上找倉庫正本
+   `docs/retrospective/2026-12-08_windows_invalid_filenames_session_record.md`；
+   找不到就記成 `not_attempted`，**不會亂猜**。要驗特定一份就明寫路徑：
+
+   ```
+   python verify_on_dl580.py --record <你存檔的那一份紀錄>
+   ```
+
+   離線的話加 `--no-clone`（clone 測試會被記成 `not_attempted`，不會記成失敗）。
+
+3. 它會產生兩個收據檔（**只新增，不改也不刪任何既有檔案**）：
+
+   ```
+   dl580_receipt_<時間戳>.json    機器可讀，含每一步的原始輸出
+   dl580_receipt_<時間戳>.md      人可讀，可直接貼進 session 紀錄
+   ```
+
+4. 把 `.md` 的內容交回來。**那份收據一存進 DL580，建檔存檔這一步就成立了**，
+   而且它同時關掉紀錄裡兩條驗不了的 delta（見下一節）。
+
+### 路線 B：讓雲端 session 直接寫進 DL580
+
+需要那台機器把資料夾提供給雲端 session。設定位置在 **DL580 上的 Claude 桌面版：
+設定 → Claude Code → Remote Control**。能提供之後我就能附掛並直接寫檔。
+**但如上所述，`not_available` 的原因不確定，調整後仍可能無法從雲端 session 使用。**
+
+也可以直接在 DL580 上開一個跑在那台機器的 session（Claude 桌面版，或在要工作的
+資料夾裡跑 `claude remote-control`），由它接手這一步。
+
+## 這一步會順便關掉兩條 delta
+
+session 紀錄第五節有四條驗不了的 delta，其中兩條**只需要在 DL580 上跑一次**：
+
+| delta | 命題 | 這支腳本量什麼 |
+| --- | --- | --- |
+| **D-2** | DL580 的 platform 是 `win32` | `sys.platform`、`platform.platform` 等實際值 |
+| **D-4** | 改名後 `git clone` 在 DL580 上會成功 | 三組實跑：改名後含 checkout、改名前含 checkout、改名前 `--no-checkout` |
+
+另兩條**這支腳本不碰**，照實記成未處理：
+
+| delta | 為什麼不碰 |
+| --- | --- |
+| **D-3** | 需要投影端 Windows CI 的 job log |
+| **D-7** | 需要 `Mrliou/mrliouword-system` 的存取權，不在本 session 範圍 |
+
+三組 clone 測試的預期結果（**預期不等於結果，請看實測**）：
+
+```
+改名後 + checkout        應成功      ← 這才是 D-4 要的
+改名前 + checkout        應失敗      ← 歷史不改寫的代價，壞檔名永遠留在舊 commit
+改名前 + --no-checkout   應成功      ← clone 不建工作樹就不受檔名限制
+```
+
+第三組是 CodeRabbit 指出、我確認成立的那一則：**檔名限制擋的是 checkout，
+不是「每一種 clone」**。紀錄裡原本寫得太絕對，待修清單第 1 項就是它。
+
+## 包裡有什麼
+
+| 檔案 | 說明 |
+| --- | --- |
+| `README_DL580_建檔步驟.md` | 本檔 |
+| `verify_on_dl580.py` | 在 DL580 上跑的量測腳本。只新增檔案，不刪不改 |
+| `MANIFEST.json` | 本輪的 commit 鏈、PR、雜湊、以及每個數字是哪條指令量到的 |
+
+**紀錄本身不收進這個資料夾。** 正本是倉庫裡的
+`docs/retrospective/2026-12-08_windows_invalid_filenames_session_record.md`，
+腳本會自動往上找它並比對 sha256。
+
+為什麼不放副本：這份紀錄依 `append_only` 還在持續被追加，放一份副本進倉庫，
+它馬上就會過期，而**過期的副本依規章又不准刪**（「不允許刪除任何歷史」）。
+所以倉庫裡只留一份正本。寄給擁有者的那個 zip 裡有一份當時的副本，供離線存檔用。
+
+## 雜湊是綁 commit 的，不相符不等於壞了
+
+腳本裡釘的 `RECORD_SHA256` 對應**某一個 commit** 的那一版（見
+`RECORD_PINNED_AT`）。因為紀錄還在被追加，你手上版本不同時雜湊就會不同，
+**那不是檔案壞了**。要比別的版本：
+
+```
+python verify_on_dl580.py --record <路徑> --record-sha <你要比的雜湊>
+```
+
+收據會把「預期雜湊釘在哪個 commit」一起寫出來，所以日後查得了證。
+
+## 這一包在沙盒裡驗過什麼
+
+`verify_on_dl580.py` 在雲端容器跑過完整一輪，確認三組 clone 測試與雜湊比對
+都能正常執行（不是只有 `--no-clone`）。**那次是 Linux 的結果，不是 DL580 的結果**，
+所以沒有寫進任何收據，也沒有進倉庫。它只證明一件事：**這支腳本不會在你機器上才第一次壞掉。**
+
+沙盒那次量到的（僅作為控制組，證明測試有鑑別力）：
+
+```
+sys.platform = linux
+改名後 + checkout       → checkout_succeeded，工作樹走 970 檔、0 個禁用字元檔名
+改名前 + checkout       → checkout_succeeded，工作樹裡有 2 個禁用字元檔名
+                          （Linux 放得下這種檔名，Windows 放不下——
+                           所以這一組只有在 Windows 上跑才有意義）
+改名前 + --no-checkout  → checkout_succeeded
+紀錄檔 sha256 比對      → 相符
+```
