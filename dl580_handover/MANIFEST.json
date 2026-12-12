@@ -113,13 +113,35 @@
     "_note": "本輪修正後的值，從 sha256sum 與 wc -c 的輸出抄入。commit 是更新本檔的這一個（提交鏈末端）；驗法：git show <commit>:<path> | sha256sum。E-10 由 CodeRabbit 在對 0b46e84 的 review 指出：files 的雜湊與大小停在前一次量測，改完檔案沒重算。",
     "measured_at_branch": "claude/fix-session-record-merkle-claim",
     "README_DL580_建檔步驟.md": {
-      "sha256": "f531c347741c740a338b2cbfa51ec83faf7efc37e4b3e6039ae3d29537571a7b",
-      "bytes": 11250
+      "sha256": "39d2876ac909bbd5dd97a2f3302483f611fa70f3218bd25a0ac98a72baa6107b",
+      "bytes": 13041
     },
     "verify_on_dl580.py": {
-      "sha256": "75f53e7c12f7f97b92e7984573fb1777dc8b513f47b16fa35a2d2d0d6566cff9",
-      "bytes": 26275
-    }
+      "sha256": "3abc4178197d7c721a59cb058e3cd471a18aad337214f1c2464d0c44b89d1956",
+      "bytes": 28023
+    },
+    "superseded_measurements": [
+      {
+        "_note": "0283497 當時的值，依 append_only 逐字保留——不讓任何一版量測消失。E-16 的程序（分支內被移除的每一行，逐字必須仍搜得到）就是用來擋這個的，而它這一次確實抓到了。",
+        "at_commit": "0283497",
+        "README_DL580_建檔步驟.md": {
+          "sha256": "f531c347741c740a338b2cbfa51ec83faf7efc37e4b3e6039ae3d29537571a7b",
+          "bytes": 11250
+        },
+        "verify_on_dl580.py": {
+          "sha256": "75f53e7c12f7f97b92e7984573fb1777dc8b513f47b16fa35a2d2d0d6566cff9",
+          "bytes": 26275
+        }
+      },
+      {
+        "_note": "本輪中途（加 lfs_probe 之後、補回被移除的 cmd 原文之前）量到的腳本值，一併保留。",
+        "at_commit": "(未提交的中間狀態)",
+        "verify_on_dl580.py": {
+          "sha256": "e35d5d045f8e811f17c53de1ec836a8a35de74289ddb17971c83da8b22d3be3d",
+          "bytes": 27860
+        }
+      }
+    ]
   },
   "boundaries_held": [
     "0 刪檔",

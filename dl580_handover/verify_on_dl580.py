@@ -170,7 +170,24 @@ def clone_test(ref, label, do_checkout):
     result["workdir"] = target
     result["workdir_retained"] = True
 
-    cmd = ["git", "clone", "--no-tags", "--filter=blob:none"]
+    # 把 LFS 過濾器關掉再 clone。**這不是為了好看，是為了讓這個測試只問一件事。**
+    # 2026-12-12 在 DL580 實機上發現：倉庫根目錄的 .gitattributes 對 18 種副檔名
+    # 設了 filter=lfs，而那台機器沒裝 git-lfs，於是 checkout 整個中止
+    # （`git-lfs: command not found` → `Clone succeeded, but checkout failed`）。
+    # 不關掉它，三組測試在那台機器上全部會記成 clone_failed，D-4 會被記成「仍未解決」，
+    # 而真正的原因跟檔名**無關**。關掉之後 LFS 檔會以指標文字簽出，
+    # 工作樹照建，檔名限制照測——那才是 D-4 要問的東西。
+    # git-lfs 在不在，另外量、另外記（見 lfs_probe），不混進這個結果裡。
+    # 這一行原本是（逐字保留，依 append_only 不讓任何一版文字消失）：
+    #     cmd = ["git", "clone", "--no-tags", "--filter=blob:none"]
+    cmd = [
+        "git",
+        "-c", "filter.lfs.smudge=cat",
+        "-c", "filter.lfs.clean=cat",
+        "-c", "filter.lfs.process=",
+        "-c", "filter.lfs.required=false",
+        "clone", "--no-tags", "--filter=blob:none",
+    ]
     if not do_checkout:
         cmd.append("--no-checkout")
     cmd += [REPO_URL, target]
@@ -313,6 +330,15 @@ def main():
         "generated_at_utc": stamp,
         "machine": machine_facts(),
         "git_version": run(["git", "--version"]),
+        # git-lfs 單獨量、單獨記。這台機器有沒有裝它，跟「改名後 clone 成不成功」
+        # 是兩件事；2026-12-12 在 DL580 上就是因為沒裝它而 checkout 失敗，
+        # 那跟檔名無關。clone 測試一律關掉 LFS 過濾器，所以這個結果不影響 D-4。
+        "lfs_probe": run(["git", "lfs", "version"]),
+        "lfs_note": (
+            "clone 測試以 -c filter.lfs.smudge=cat -c filter.lfs.process= "
+            "-c filter.lfs.required=false 執行，LFS 檔以指標文字簽出。"
+            "這樣三組測試問的才只有檔名這一件事。"
+        ),
         "record_file": check_record(args.record, args.record_sha),
         "clone_tests": {},
         "not_attempted": {

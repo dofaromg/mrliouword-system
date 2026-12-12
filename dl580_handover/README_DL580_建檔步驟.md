@@ -177,6 +177,38 @@ python verify_on_dl580.py --record <路徑> --record-sha <你要比的雜湊>
 都能正常執行（不是只有 `--no-clone`）。**那次是 Linux 的結果，不是 DL580 的結果**，
 所以沒有寫進任何收據，也沒有進倉庫。它只證明一件事：**這支腳本不會在你機器上才第一次壞掉。**
 
+> **上面那句話是錯的，依 append_only 原地保留，更正如下。**
+> 2026-12-12 擁有者在 DL580 上跑這一包，**第一次就壞了**，而且壞在我完全沒想到的地方：
+> 倉庫根目錄的 `.gitattributes` 對 18 種副檔名設了 `filter=lfs`，那台機器沒裝 git-lfs，
+> 於是 `git clone` 的 checkout 整個中止（`git-lfs: command not found` →
+> `Clone succeeded, but checkout failed`），資料夾裡只有 `.git`，腳本根本不存在。
+> 沙盒實測有 `git-lfs/3.4.1`，所以同一條路徑在沙盒**永遠**不會壞——
+> 沙盒跟 DL580 的差別（裝了什麼工具）恰恰就是會讓它第一次壞掉的東西。
+> 正確的說法只能是：**沙盒跑得過，只證明沙盒跑得過。** 見紀錄 E-17。
+
+## git-lfs 沒裝也能跑（本包已處理）
+
+腳本內部那三次 clone 現在一律帶著這組參數：
+
+```
+-c filter.lfs.smudge=cat -c filter.lfs.clean=cat -c filter.lfs.process= -c filter.lfs.required=false
+```
+
+LFS 檔會以**指標文字**簽出（內容不是真的二進位檔），工作樹照建、檔名照測，
+所以**三組測試問的只剩檔名這一件事**——這正是 D-4 要問的。
+這台機器有沒有裝 git-lfs，另外量成收據裡的 `lfs_probe`（`git lfs version` 的原始輸出），
+**不混進 D-4 的判定**。
+
+你**自己** clone 這個倉庫時也要帶同一組參數，否則 checkout 一樣會中止：
+
+```powershell
+git -c filter.lfs.smudge=cat -c filter.lfs.process= -c filter.lfs.required=false `
+    clone --depth 1 -b <分支> https://github.com/dofaromg/mrliouword-system.git <資料夾>
+```
+
+要讓一般的 clone 也能用，就得在 DL580 上裝 Git LFS（https://git-lfs.com）——
+那是改動你的機器，由你決定，本包不要求。
+
 沙盒那次量到的（僅作為控制組，證明測試有鑑別力）：
 
 ```
