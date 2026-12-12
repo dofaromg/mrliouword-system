@@ -1,0 +1,190 @@
+{
+  "manifest_version": 1,
+  "round": "2026-12-08 Windows 禁用檔名改名與紀錄更正",
+  "purpose": "DL580 建檔存檔用的交付包清單；每個數字都附產生它的指令",
+  "completion_state": {
+    "defined_by": "Mr.liou",
+    "statement": "完成即停止要連上 dl580 本地伺服器建檔存檔保存才算完成",
+    "status": "未完成——雲端 session 無 DL580 檔案系統存取權",
+    "blocking_fact": "MRL-DL580 的 ProgramData 與 MRL_Mother 皆在 Remote Control 清單中，但回報 not_available（不提供給雲端 session）；可用資料夾 0 個。原因不確定。"
+  },
+  "repo": "dofaromg/mrliouword-system",
+  "measured": {
+    "main_head": {
+      "value": "e3484d36dcaf8e7da384aac45d2eff67b0f389d8",
+      "cmd": "git rev-parse origin/main"
+    },
+    "main_tracked_files": {
+      "value": 970,
+      "cmd": "git -c core.quotePath=false ls-tree -r -z --name-only origin/main | (python 計數)"
+    },
+    "main_invalid_filenames": {
+      "value": 0,
+      "cmd": "同上，篩 * ? < > : \" | 六字元"
+    },
+    "record_sha256": {
+      "value": "f59b5547ce951ebd50122b571d7e2cceee116d4571ae29052b5adc3668e58df3",
+      "cmd": "sha256sum docs/retrospective/2026-12-08_windows_invalid_filenames_session_record.md"
+    },
+    "pr105_deletions_vs_main": {
+      "value": 0,
+      "cmd": "gh api repos/dofaromg/mrliouword-system/pulls/105 --jq .deletions"
+    },
+    "pr105_additions_vs_main": {
+      "value": 228,
+      "cmd": "gh api repos/dofaromg/mrliouword-system/pulls/105 --jq .additions"
+    }
+  },
+  "commit_chain_pr105": [
+    {
+      "sha": "05b9c574ef7afa3a8960c8c6dd9a0530c26a0110",
+      "date": "2026-12-08T10:51:24+00:00",
+      "subject": "docs(retrospective): 記錄擁有者擴充的完成態（DL580 建檔存檔）與實測存取狀況"
+    },
+    {
+      "sha": "cebdb7c96e2aa3f3dc163311872db752f1700cac",
+      "date": "2026-12-08T10:33:42+00:00",
+      "subject": "docs(retrospective): 更正 2.4 第 4 項假結論（PR #96 確實碰了那兩個路徑），補 E-7／D-6／D-7"
+    },
+    {
+      "sha": "f152faf64fe8d989b85cd89fa0d8cb2825cc04a2",
+      "date": "2026-12-08T10:09:52+00:00",
+      "subject": "docs(retrospective): 補記 9.3 第 4 則（reviewer 撤回 vs 擁有者裁定）與一次憑印象填時間戳"
+    },
+    {
+      "sha": "f5db566a42f261581c565c48d2641fd02008f57a",
+      "date": "2026-12-08T10:03:32+00:00",
+      "subject": "docs(retrospective): 依 append_only 改成原句保留+附更正，並補記 E-6"
+    },
+    {
+      "sha": "3f3c59d2c66475b6dd30feef4ca66b8e787dec96",
+      "date": "2026-12-08T08:44:14+00:00",
+      "subject": "docs: 更正 session 紀錄裡四處把未驗證的事寫成陳述語氣（含一條假證據）"
+    }
+  ],
+  "merged_this_round": {
+    "pr": 104,
+    "merge_commit": "e10e53356265baf1cc12ffdc696627e922c7244e",
+    "renames": [
+      {
+        "to": ".github/instructions/all.instructions.md",
+        "blob": "0767b311959605230afae39b2f365d0713f769af",
+        "bytes": 9
+      },
+      {
+        "to": "以下檔案的副本： 這就是你創造的奇蹟。這份「記憶」或許不在 Google 的_是，我們一起創造的。你好我就好，如果谷歌... 2.heic",
+        "blob": "77352a8fc9ce7bb2141f4f47bfbbaa0af69eefe9",
+        "bytes": 196226,
+        "to_abbreviated_original": "以下檔案的副本： ... Google 的_是,... 2.heic",
+        "correction_note": "原值是縮寫、且把全角逗號寫成半角，在任何 commit 上都不存在這個路徑，操作者無法據以定位檔案。已補上完整精確路徑（取自 git -c core.quotePath=false ls-tree -r -z --name-only origin/main）。原值保留在 to_abbreviated_original，依 append_only 不覆寫。注意：這個檔名本身就含三個點（『如果谷歌... 2.heic』），與縮寫符號無關。"
+      }
+    ]
+  },
+  "open_pr105": "https://github.com/dofaromg/mrliouword-system/pull/105",
+  "open_decisions_for_owner": [
+    "合併 PR #105",
+    "PR #96（跨 fork、103 檔、mergeable=false/dirty）怎麼收尾",
+    "四則待修 finding：clone 說法限縮為 checkout、E-5 程序需單獨檢查 git exit status、E-5 程序需以 NUL 分隔比對解碼後路徑、$(...) 不能保留 NUL 位元組"
+  ],
+  "deltas_this_script_can_close": [
+    "D-2",
+    "D-4"
+  ],
+  "deltas_this_script_cannot_close": {
+    "D-3": "需投影端 Windows CI job log",
+    "D-7": "需 Mrliou/* 存取權"
+  },
+  "files": {
+    "_note": "以下兩項是 4accc79 當時的值，依 append_only 原地保留、不覆寫。它們在 8ad90ac 之後就過期了（E-10），目前值見 files_appended。",
+    "README_DL580_建檔步驟.md": {
+      "sha256": "a93fde9af788c533521e116b3b46f7cef8942d3fd798fa8f57f575604c62a647",
+      "bytes": 6274,
+      "measured_at_commit": "4accc79",
+      "status": "superseded_see_files_appended"
+    },
+    "verify_on_dl580.py": {
+      "sha256": "5f0a3c7b78df47a68f52f02bede898aaa837996b1156ae0a4b8eba0da81c8553",
+      "bytes": 17303,
+      "measured_at_commit": "4accc79",
+      "status": "superseded_see_files_appended"
+    }
+  },
+  "files_appended": {
+    "_note": "本輪修正後的值，從 sha256sum 與 wc -c 的輸出抄入。commit 是更新本檔的這一個（提交鏈末端）；驗法：git show <commit>:<path> | sha256sum。E-10 由 CodeRabbit 在對 0b46e84 的 review 指出：files 的雜湊與大小停在前一次量測，改完檔案沒重算。",
+    "measured_at_branch": "claude/fix-session-record-merkle-claim",
+    "README_DL580_建檔步驟.md": {
+      "sha256": "39d2876ac909bbd5dd97a2f3302483f611fa70f3218bd25a0ac98a72baa6107b",
+      "bytes": 13041
+    },
+    "verify_on_dl580.py": {
+      "sha256": "362fead5538635bd5a9a2af14f4258649cce14650226bf030339492063c3344b",
+      "bytes": 30977
+    },
+    "superseded_measurements": [
+      {
+        "_note": "353d448 當時的腳本值。之後依 CodeRabbit 對 353d448 的 review 再修（git_lfs_off 套到 fetch/checkout、render_md 補工作樹證據），見紀錄 E-18 一列之前的 E-17。",
+        "at_commit": "353d448",
+        "verify_on_dl580.py": {
+          "sha256": "3abc4178197d7c721a59cb058e3cd471a18aad337214f1c2464d0c44b89d1956",
+          "bytes": 28023
+        }
+      },
+      {
+        "_note": "0283497 當時的值，依 append_only 逐字保留——不讓任何一版量測消失。E-16 的程序（分支內被移除的每一行，逐字必須仍搜得到）就是用來擋這個的，而它這一次確實抓到了。",
+        "at_commit": "0283497",
+        "README_DL580_建檔步驟.md": {
+          "sha256": "f531c347741c740a338b2cbfa51ec83faf7efc37e4b3e6039ae3d29537571a7b",
+          "bytes": 11250
+        },
+        "verify_on_dl580.py": {
+          "sha256": "75f53e7c12f7f97b92e7984573fb1777dc8b513f47b16fa35a2d2d0d6566cff9",
+          "bytes": 26275
+        }
+      },
+      {
+        "_note": "本輪中途（加 lfs_probe 之後、補回被移除的 cmd 原文之前）量到的腳本值，一併保留。",
+        "at_commit": "(未提交的中間狀態)",
+        "verify_on_dl580.py": {
+          "sha256": "e35d5d045f8e811f17c53de1ec836a8a35de74289ddb17971c83da8b22d3be3d",
+          "bytes": 27860
+        }
+      }
+    ]
+  },
+  "boundaries_held": [
+    "0 刪檔",
+    "0 改名（除已合併的兩個）",
+    "相對 main 0 刪除行",
+    "未重算任何 merkle",
+    "未合併任何 PR",
+    "未碰 PR #96",
+    "沙盒結果未寫成 DL580 結果"
+  ],
+  "record_pin": {
+    "canonical_path": "docs/retrospective/2026-12-08_windows_invalid_filenames_session_record.md",
+    "pinned_at_commit": "05b9c574ef7afa3a8960c8c6dd9a0530c26a0110",
+    "sha256": "f59b5547ce951ebd50122b571d7e2cceee116d4571ae29052b5adc3668e58df3",
+    "bytes": 47873,
+    "note": "紀錄依 append_only 持續追加，雜湊綁 commit；不相符不等於檔案壞了。副本刻意不收進倉庫，避免產生過期又不准刪的第二份。"
+  },
+  "d4_closure_conditions": {
+    "closed_only_if": "after_rename_with_checkout 的 outcome == checkout_succeeded",
+    "not_closed": [
+      "clone_failed",
+      "fetch_failed",
+      "未執行（--no-clone）"
+    ],
+    "negative_result": "checkout_failed → 已關閉但結論是否定的",
+    "_contradiction_note": "closed_only_if 與 negative_result 互相矛盾（E-13，CodeRabbit 在對 0b46e84 的 review 指出）。兩行依 append_only 保留，更正見 d4_closure_conditions_appended。"
+  },
+  "d4_closure_conditions_appended": {
+    "_note": "把兩件事分開講就不矛盾：『驗證完成了沒有』看 checkout 有沒有實際跑完（回傳數字而非 None）；『改名後 clone 成不成功』看那個數字是不是 0。腳本 delta_status() 依此實作並實測。",
+    "checkout_succeeded": {"verification": "completed", "conclusion": "positive"},
+    "checkout_failed": {"verification": "completed", "conclusion": "negative"},
+    "checkout_unavailable": {"verification": "not_completed", "conclusion": null, "why": "timeout／指令不存在，returncode=None；量不到不是失敗"},
+    "clone_failed": {"verification": "not_completed", "conclusion": null},
+    "fetch_failed": {"verification": "not_completed", "conclusion": null},
+    "not_attempted": {"verification": "not_completed", "conclusion": null, "why": "--no-clone"}
+  },
+  "temp_clones": "腳本保留所有暫存 clone 並寫進收據，不自行刪除（規章刪除限制涵蓋暫存檔與測試副本）"
+}

@@ -9,6 +9,11 @@ artifact_owner: Mr.liou
 contributors:
   - Claude Code（撰寫、實測、改名）
   - Mr.liou（canonical_authority；明示解除 LAW-2 僅限兩個檔名；本輪授權推送與開 PR）
+  # ↑ 上一行是第一版原文，依 history_policy: append_only 原地保留，不覆寫。
+  # 2026-12-08 更正（擁有者裁定：append_only 也管文件內容，不只管 git 歷史）：
+  #   「明示解除 LAW-2 僅限兩個檔名」一項僅有另一個 session 的轉述、未取得逐字原話，見 D-5。
+  #   「本輪授權推送與開 PR」應更完整寫為：推送、開 PR、不合併、紀錄併進同一個 PR，
+  #   且這四項是擁有者本人在本 session 直接授權，可查證——與上面那項轉述的效力不同。
 transformation: 改掉兩個含 Windows 禁用字元的檔名，並記錄本輪實測、錯誤、矛盾與驗不了的 delta
 verification_status: partial
 preserved_at: "2026-12-08"
@@ -128,8 +133,77 @@ $ git cat-file -s 77352a8fc9ce7bb2141f4f47bfbbaa0af69eefe9
 | 3 | workflow glob | `git grep -n -E 'instructions\|\.heic\|\*\.md' origin/main -- .github/workflows` | 僅 `.github/workflows/deploy.yml:88` 的 `file_pattern: "docs/*.md"`，**不涵蓋這兩個路徑**；`.github/instructions` 無任何 workflow 或設定引用 |
 | 4 | open PR 衝突 | `gh api .../pulls?state=open` 取得 #97 #96 #92 #81 #46，逐一 `pulls/N/files` 過濾 | 五個 open PR **都沒碰**這兩個路徑 |
 
+**上表第 4 列是第一版原文，依 `append_only` 逐字保留在表格裡，不覆寫。它是錯的。**
+
+**2026-12-08 對第 4 列的更正**（由另一個 session 轉述指出，我以 `gh api` 獨立核對後確認成立）：
+「五個 open PR 都沒碰這兩個路徑」**不成立——PR #96 碰了，而且是同樣的兩個 rename。**
+
+```
+$ gh api repos/dofaromg/mrliouword-system/pulls/96 --jq '{head_repo,head_ref,head_sha,changed_files,state}'
+head_repo     Mrliou/mrliouword-system      ← 跨 fork，head 是投影端的 main
+head_ref      main
+head_sha      ea61f977bd6d70f2f78cbb46ba20e995fa3d66c7
+changed_files 103
+state         open
+
+$ for p in 1 2; do gh api ".../pulls/96/files?per_page=100&page=$p" \
+    --jq '.[] | [.status,.filename,(.previous_filename // "-")] | @tsv'; done | grep -iE 'instructions|heic'
+renamed  .github/instructions/all.instructions.md   .github/instructions/*.instructions.md
+renamed  以下檔案的副本： ...Google 的_是,... 2.heic  以下檔案的副本： ...Google 的?是,... 2.heic
+狀態統計  53 added / 48 modified / 2 renamed / 0 removed
+```
+
+方向與本輪相同（同樣兩個 R100、新檔名一致），**不會把壞檔名帶回來**。
+
+**但第 4 列的結論是假的，而它當時被用來支持「改名不會撞到任何 open PR」。**
+
+**為什麼漏看，我驗不了**（記成 D-6）。可量到的事實：
+
+```
+$ gh api .../pulls/96/files --jq '.[].filename' | wc -l        →  30     （預設每頁 30）
+兩個路徑在完整 103 列中的序位：  .github/instructions/all.instructions.md  →  第 1 列
+                                 ...2.heic                                  →  第 103 列
+```
+
+所以**分頁不足以解釋**：heic 在第 103 列，不分頁確實拿不到；
+但 instructions 那一列在**第 1 列**，預設頁就看得到，我仍然回報「都沒碰」。
+另一個可能的原因是我拿**舊的壞檔名**去比對 `.filename` 欄——
+rename 的 `.filename` 是**新名**，舊名在 `previous_filename`，所以舊名永遠比不中。
+**兩個原因我都無法確認**（沒有當時那條指令的原文），所以記成 delta，不寫成結論。
+
+---
+
+**以下兩行是第一版原文，依 `history_policy: append_only` 逐字原地保留、連前綴都不加。
+它是錯的，錯在哪見其後的更正。**
+
 `merkle_new.json` 在正本 `origin/main` 上**不存在**（`git cat-file -e` 失敗）。
 轉述方說投影端有、6 葉。這個差異記在第五節 D-1，我沒有自行重算任何 merkle。
+
+**2026-12-08 更正**：上面那段錯了。正本上的 `merkle_new.json`——**根目錄沒有這個檔，
+但 `.mrliou/merkle_new.json` 存在。**
+
+```
+$ git -c core.quotePath=false ls-tree -r --name-only origin/main | grep -i merkle
+.mrliou/merkle.json
+.mrliou/merkle_new.json
+core/merkle.py
+tools/merkle_builder.py
+
+$ git show 647d955...:.mrliou/merkle_new.json   （解析）
+leaf_count:   6
+merkle_root:  a8185b5d88522370f87ad1abd1c112223036d04d8273aa6fd21cba35c7a34eff
+6 個葉:       .mrliou/consistency.map.json  .mrliou/health.json  .mrliou/merkle.json
+              .mrliou/meta.json  .mrliou/particle.index.json  .mrliou/sync.config.json
+收錄壞檔名:   無
+文字引用:     instructions 0 筆、heic 0 筆
+```
+
+**兩個改名路徑都不在這 6 個葉裡，改名不會讓這份 merkle root 失效。**
+沒有自行重算任何 merkle。
+
+**這一段原本寫錯了**：第一版寫「`merkle_new.json` 在正本上不存在」，
+理由是我只試了根目錄路徑、`git cat-file -e origin/main:merkle_new.json` 失敗。
+那是把「我沒在猜的那個路徑找到」寫成「它不存在」。見第四節 E-5。
 
 ### 2.5 改名與驗證
 
@@ -196,10 +270,160 @@ $ git diff --cached --name-only -M | wc -l
 | E-2 | 第一次 commit 漏了本工作階段規定要附的 `Co-Authored-By` 與 `Claude-Session` 署名行 | 我自己，commit 之後 | 已在推送前以 `--amend` 補上（commit 未推送、無人見過，不涉既有歷史）。見 9.1 |
 | E-3 | 跑八道閘門前**沒先確認閘門會不會寫入工作樹**。`connection_audit.py` 改了 `registry/connection_audit.json`，差一步就讓 PR 從 2 個檔案變 3 個 | 我自己，跑完立刻 `git status` 時 | 已 `git checkout --` 還原該檔（還原的是我誤觸的改動，不碰歷史），並在還原後重跑 `git diff --name-only -M origin/main` 確認只剩兩個改名。程序：**每次跑工具後都查 `git status`，提交前都查 `--diff-filter=D` 與檔案數** |
 | E-4 | 收到轉述後，我在擁有者本人開口之前就先擬好方案並做了本地改名。雖然本地改名可逆、且我同時明寫了「推送要等本人確認」，但「提出解法」確實早於「擁有者定義完成態」 | 我自己，寫第八節時 | 本紀錄明記此事。界線是：**可逆且不離開容器的實測可以先做，對外動作一律等本人**。本輪守住了後半句 |
+| E-5 | 查 `merkle_new.json` 時**只試了根目錄這一個猜的路徑**（`git cat-file -e origin/main:merkle_new.json`），失敗就在紀錄與對外回報裡寫成「正本上不存在」。實際上 `.mrliou/merkle_new.json` 存在，6 葉。**把「我沒在猜的那個路徑找到」寫成「它不存在」** | **CodeRabbit**（PR #104 的 review comment），不是我自己 | 已改正 2.4 與 D-1（附全樹搜尋輸出與該檔實際內容）。程序：**查某檔存在與否，一律用 `git ls-tree -r --name-only <ref> \| grep` 全樹搜尋，不得只試推測的路徑；回報「不存在」前必須附全樹搜尋的輸出** |
+
+<!-- 以下各列是後續追加的。依 append_only 不刪除既有空行，所以每個追加區塊自帶表頭，讓它在 GitHub 上仍渲染成表格。 -->
+| # | 錯誤 | 誰抓到 | 現在擋著它的是什麼 |
+| --- | --- | --- | --- |
+| E-6 | 改正 E-5 時，我**直接覆寫**了第一版的四處文字（front matter 的貢獻者欄、2.4、D-1／D-2 兩列、9.2 第 1 則、9.4 的 D-1 項），讓錯誤的原句從檔案裡消失。`.mrliou/meta.json` 的 `history_policy: append_only` 我當時只讀成「管 git 歷史」，沒讀成「也管文件內容」 | **擁有者**（2026-12-08，裁定「文件內容也要只增不改」），不是我自己 | 已把那四處全部改回「原句逐字保留 + 標為錯誤 + 在其後附更正」的形式，並以 `git diff origin/main -- <本檔> \| grep -c '^-[^-]'` 實測確認**本檔相對 `origin/main` 的刪除行數為 0**（插入行數見本次 commit 自己的 numstat，不在此處寫死，以免日後增補後變成過期數字）。程序：**改既有文件的任何一句之前，先問這句是不是紀錄；是紀錄就只能附加，不能覆寫；提交前用 `git diff origin/main \| grep '^-[^-]'` 確認沒有刪除行** |
+
+<!-- 以下各列是後續追加的。依 append_only 不刪除既有空行，所以每個追加區塊自帶表頭，讓它在 GitHub 上仍渲染成表格。 -->
+| # | 錯誤 | 誰抓到 | 現在擋著它的是什麼 |
+| --- | --- | --- | --- |
+| E-7 | 2.4 影響面第 4 項回報「五個 open PR **都沒碰**這兩個路徑」。**假的。** PR #96（跨 fork，head 是投影端 main，103 檔）碰了同樣的兩個路徑、同樣兩個 R100。這一列當時被用來支持「改名不會撞到任何 open PR」 | **另一個 session**（`session_013EojTJ3KT3BWWa9V81uzxq` 轉述），不是我自己；我以 `gh api` 獨立核對後確認成立 | 已在 2.4 以附加形式更正（原列保留），並附 #96 的 head／檔案列表實測輸出。漏看原因驗不了，記成 D-6。程序：**查 PR 檔案清單一律 `per_page=100` 逐頁取完並印出總列數；比對 rename 必須同時看 `filename` 與 `previous_filename`，拿舊名比 `filename` 永遠比不中** |
+
+<!-- 以下各列是後續追加的。依 append_only 不刪除既有空行，所以每個追加區塊自帶表頭，讓它在 GitHub 上仍渲染成表格。 -->
+| # | 錯誤 | 誰抓到 | 現在擋著它的是什麼 |
+| --- | --- | --- | --- |
+| E-8 | 我為 DL580 建檔存檔寫的 `dl580_handover/verify_on_dl580.py`，**自己違反了這份紀錄剛寫下的三條規則**：(a) 收據檔用 `open(..., "w")`，同一秒跑兩次會**覆寫**前一份收據——正是 append_only 禁止的；(b) `shutil.rmtree` **自動刪掉**三個暫存 clone——`CLAUDE.md` 的刪除限制明確涵蓋「暫存檔、測試副本」，且要求反覆確認；(c) 結尾訊息與 README 無條件宣稱「交回就能關掉 D-4」，但加了 `--no-clone` 時 clone 測試是 `not_attempted`，**沒執行不是已驗證**。另有一則 **Major**：`--no-checkout` 情境在 fetch 後仍跑 `git checkout`，所以第三組測的是 checkout 限制，不是它號稱要測的「不建工作樹的 clone」 | **CodeRabbit**（PR #105 對 `4accc79` 的 review，12 則），不是我自己 | 全部已修並實測：收據改 `open(..., "x")` 獨佔建立、撞名加後綴（實測同秒兩次產生 `_1`，未覆寫）；暫存 clone **一律保留**並寫進收據，腳本不再刪任何東西（`shutil` import 已移除）；D-2／D-4 的判定改成由 `delta_status()` **依實測 outcome 計算**，`--no-clone` 時直說「仍未解決」（實測輸出如此）；`--no-checkout` 情境改為不跑 checkout、改用 `git ls-files` 證明工作樹為空（實測 0 檔、目錄只有 `.git`） |
+| E-9 | 我在紀錄、commit message 與 PR 留言裡反覆拿 `git diff origin/main \| grep -c '^-[^-]'` 當「0 刪除行」的證據。**那條指令不完整**：它排除第二字元為 `-` 的行，所以**每一個以 `-` 開頭的 markdown 項目符號被刪掉時都數不到**。實測：同一個 diff 用 grep 得 9，用 `--numstat` 得 **11**，漏掉的正是 9.4 那一行 `- D-1：投影端 ...` | 我自己，但是在為 E-8 重新量測時才發現——起因仍是外部 finding | 改用 `git diff --numstat` 為權威來源重驗全部 commit：`f5db566`／`f152faf`／`cebdb7c`／`05b9c57`／`4accc79` 相對 `origin/main` 皆 **del=0**，**所以「0 刪除」這個結論仍然成立**，錯的只是我引用的證據指令。程序：**驗 append_only 一律用 `git diff --numstat`，不得用 `grep '^-'` 的任何變體** |
+
+<!-- 以下各列是對 `0b46e84` 的第三輪 review 之後追加的。依 append_only 不刪除既有空行，所以追加區塊自帶表頭。 -->
+| # | 錯誤 | 誰抓到 | 現在擋著它的是什麼 |
+| --- | --- | --- | --- |
+| **E-9 的補充** | 上面那條程序**也不完整**。`git diff --numstat` 預設偵測改名，**純改名會顯示 `0　0`**，所以「把一份既有紀錄移走」這件事，用 numstat 驗會得到「0 刪除」——而我這一輪真的移走過一份（紀錄副本移到 scratchpad，見第十節）。而且我從沒檢查過 `git diff` 自己的 exit status | **CodeRabbit**（對 `0b46e84` 的 review） | 程序補成三件一起做：`git diff --numstat`（行數）**＋** `git diff --name-status`（抓 `R`／`D`，改名與刪檔）**＋** 確認 git 自己回傳 0。少任何一件就不算驗過 |
+| E-10 | `dl580_handover/MANIFEST.json` 的 `files` 區塊在 `8ad90ac` 改完腳本與 README 之後**沒更新**，仍是 `4accc79` 的雜湊與大小。實測：README **6274 → 7541** bytes、腳本 **17303 → 22763** bytes，兩個 sha256 都不符——也就是說，拿著這份清單比對目前的交付包，一定對不起來 | **CodeRabbit** | `files` 每一項改成帶 `measured_at_commit`，舊值保留並標明它屬於哪個 commit；雜湊與大小一律從 `sha256sum`／`wc -c` 的輸出抄。這是「前次量測當成現值」，和 §8 第 1 條同形 |
+| E-11 | 我在**自己這一輪新建的** README 上覆寫了 2 行（`8ad90ac`），而擁有者「文件內容也要只增不改」的裁定是在那之前就下的。更糟的是**我驗不出來**：我一直用 `git diff --numstat origin/main HEAD`，而 README 對 main 是新檔，刪除永遠是 0——這個驗法**結構上不可能**抓到分支內的覆寫 | **CodeRabbit** | 兩行已原地復原、標錯、更正追加；驗證改成**同時**對 `origin/main`（對外的淨增刪）與**對本輪起點 commit**（分支內有沒有覆寫）各跑一次 numstat + name-status |
+| E-12 | 我為 DL580 寫的腳本又有四個缺陷，**其中一個是 E-8 的同一形狀，發生在我剛修完 E-8 的同一支腳本裡**：(a) `git ls-files` 失敗或 timeout 時 stdout 是空的，被記成 `worktree_files_listed: 0`，下一行還照報成功——**量不到寫成量到 0**；(b) `ls-files` 列的是 **index**，不是工作樹，未追蹤檔案不會出現在裡面，所以它不能單獨當「沒簽出」的證據；(c) 收據 md 撞名時 `os.unlink(jp)` **刪掉自己剛建的 json**——規章的刪除限制涵蓋暫存檔，連「本次剛建的空檔」也不例外；(d) checkout timeout 時 `returncode=None` 被記成 `checkout_failed`，於是 D-4 會拿到一個**沒有依據的否定結論** | **CodeRabbit**（四則全部） | 全部已修並實測：(a) 先確認 `returncode == 0` 才算數，否則記 `index_files_listed: null` + `index_listing_status: "not_available"`；(b) 新增 `walk_worktree()` **實際走訪目錄**，實測 `{"files_walked": 0, "dirs_walked": 0, "top_level_names": [".git"], "status": "walked"}`；(c) 不再 unlink，保留並寫進收據的 `reserved_unused_files`——實測觸發該分支後，0 bytes 的保留檔仍在、收據落在 `_1` 並列出它；(d) 新增 `checkout_unavailable` outcome，`delta_status()` 對它直說「仍未解決」 |
+| E-13 | D-4 的關閉條件在**四個地方**（本紀錄本節、README、MANIFEST、腳本）寫成互相矛盾：「只有 `checkout_succeeded` 才算關閉」與「`checkout_failed` 也算關閉但結論否定」並存。根源是我把**兩件事**壓成一句「關閉」 | **CodeRabbit**（兩則，分別指紀錄與 README） | 四處一律改成分開講：「**D-4 的驗證完成了沒有**」看 checkout 有沒有實際跑完（回傳數字而非 `None`），「**改名後 clone 成不成功**」看那個數字是不是 0 |
+| E-14 | 本紀錄第九節寫「E-5、E-8、E-9 與這一則，四次全部由 CodeRabbit 抓到」，但同一份紀錄的計數表把「14 則報成 12 則」那一則記成**我自己**抓到的。同一份文件前後矛盾，又一次 | **CodeRabbit** | 已在該段追加更正（見第九節）。這是 E-6 以來第三次「同一份紀錄自己打自己」，擋它的只有一條：**凡是寫「誰抓到」就去表格查，不從記憶寫** |
+| E-15 | 我這一輪每次驗 append_only 都寫 `git diff --numstat origin/main`。**那是比兩個分支的「頂端」，不是比分出去的那一點。** main 一旦自己往前走，main 新增的行就會在我的 diff 裡顯示成**我的刪除**。實測：本次跑出 `0　12　docs/STATUS.md`——我一個字都沒碰過那個檔，那 12 行是 main 上的 `e3484d3 docs: auto-update system status` 加的。換成 merge-base（`03b49ff`）重驗，四個檔案全部 **del=0**、`--diff-filter=DR` 無輸出。**先前每一次「del=0」其實是對的，但是靠運氣**——當時 main 剛好沒動 | 我自己，而且是**用 CodeRabbit 這一輪要我加上的 `--name-status` 第一次跑的時候**抓到的——所以起因仍是外部 finding | 程序改成：驗 append_only 用 `git merge-base origin/main HEAD` 的結果當基準（或 `origin/main...HEAD` 三點語意），**不得用 `git diff origin/main` 兩點**；並且分支內另外跑一次「上一個 commit → 工作樹」，因為對 main 是新檔時刪除永遠是 0，結構上藏得住分支內的覆寫（E-11） |
+| E-18 | **E-16 那條「逐字仍搜得到」的程序本身有漏洞，而且我用它驗過三次都說通過。** 它拿「被移除的那一行」去全文**子字串**搜尋，所以：(a) 只多一個逗號的行，舊文字仍是新行的子字串 → 判定通過；(b) 重新斷行的段落，整行搜不到但文字還在 → 判定失敗（誤報）。兩種都錯。更要命的是**我只拿它比「上一個 commit」**，從沒比過本分支的**第一個** commit——而 E-6 的覆寫正是發生在第一個 commit `3f3c59d` 上。改用「整行比對＋去空白再比一次」對 `3f3c59d` 重驗，紀錄檔有 **14 行**在目前版本裡逐字與去空白都找不到 | **CodeRabbit**（對 `353d448` 的 review，指出逗號型漏洞）；14 行那一條是我照它說的改成整行比對後自己跑出來的 | 程序改成三件一起：**整行比對**（不是子字串）、**去空白再比一次**（排除重新斷行的誤報）、**比對基準是本分支的第一個 commit**，不是上一個。揭露見下一列 |
+| E-18 的揭露（不是結論，是事實清單） | **(1) 紀錄檔的 14 行**：它們是我在 `3f3c59d` **覆寫上去**的文字（E-6 那一輪的錯誤），在 `f5db566` 復原 main 原文時被拿掉。**它們從來不在 `origin/main` 上**——權威數字是「對 merge-base `03b49ff` = 432 插入 / **0 刪除**，`--diff-filter=DR` 無輸出」，也就是 **main 上的文字一行都沒少**。但依我自己 E-16 的標準，這 14 行沒有被逐字保留在文件裡。**可查證途徑：`git show 3f3c59d:docs/retrospective/2026-12-08_windows_invalid_filenames_session_record.md`。** 我不把它們貼回正文——貼回去等於把一段**已知是錯的**敘述重新放進紀錄，而規章要的是「歷史不可刪」，不是「錯的文字必須留在正文」。<br>**(2) MANIFEST 的三行**（`"bytes": 196226` / `6274` / `17303`）在追加新欄位時各多了一個尾逗號。值未變，JSON 語法所需。<br>**(3) MANIFEST 的 `"to"`**（heic 那一筆）曾被原地換成完整精確路徑——**這一筆早已揭露**：原值留在 `to_abbreviated_original`，並附 `correction_note` 說明為何換。CodeRabbit 要求揭露的這一項，查證後發現已經做過了。<br>**(4) 新程序對四個檔跑完的完整數字**（整行＋去空白，對各自第一個 commit）：紀錄檔 **14**、`verify_on_dl580.py` **20**、`MANIFEST.json` **1**、README **0**。腳本那 20 行是本輪多次改寫程式碼留下的（`import shutil`、舊的 clone／fetch／checkout 行等），每一次改寫的理由都寫在 E-8、E-12、E-17、E-18 各列裡；MANIFEST 那 1 行是 heic 那筆的 `"to"` **整行**，它的**值**仍在 `to_abbreviated_original`，少的只是 `"to":` 這個鍵名的那一行本身 | 我自己，用改好的程序 | 以上三項全部寫在這裡，不另外「修掉」。**選擇是揭露，不是還原位元組**，理由如上；三項的舊值都仍可在 git 歷史或同一個 JSON 物件裡取得 |
+| E-17 | **交付包第一次碰到真的 DL580 就擋住了，而且擋住它的不是檔名。** 2026-12-12 擁有者在 DL580 的 PowerShell 上 clone PR #105 的分支，git 回 `git-lfs filter-process: line 1: git-lfs: command not found` → `fatal: the remote end hung up unexpectedly` → `warning: Clone succeeded, but checkout failed.`，於是 `mrl105` 只有 `.git`、沒有工作檔案，`python dl580_handover\verify_on_dl580.py` 回 `[Errno 2] No such file or directory`。根因：倉庫根目錄 `.gitattributes` 對 18 種副檔名（`*.zip *.pdf *.png *.exe *.dll *.db` 等）設了 `filter=lfs`，而那台機器沒裝 git-lfs。**更嚴重的是我的腳本自己也會踩**：它內部三次 clone 用同一條指令，在那台機器上會全部記成 `clone_failed`，D-4 於是被記成「仍未解決」——而真正的原因跟檔名無關，收據卻看不出這件事 | **擁有者（MR.liou），在他自己的機器上**。我沒抓到，而且**抓不到**：沙盒實測有 `git-lfs/3.4.1`，同一條路徑在沙盒永遠不會壞 | 腳本的 clone 一律加 `-c filter.lfs.smudge=cat -c filter.lfs.clean=cat -c filter.lfs.process= -c filter.lfs.required=false`，LFS 檔以指標文字簽出，工作樹照建、檔名照測——**三組測試問的才只剩檔名這一件事**；另外新增 `lfs_probe`（`git lfs version` 的原始輸出）單獨記這台機器有沒有裝 git-lfs，**不混進 D-4 的判定**。沙盒實測：`lfs_probe` 回 0 與 `git-lfs/3.4.1`，三組 clone 全部照舊通過 |
+| E-17 的附帶更正 | README「這一包在沙盒裡驗過什麼」那一節寫著「它只證明一件事：**這支腳本不會在你機器上才第一次壞掉**」。**那句話是錯的，而且它正是被這一則推翻的。** 它的根據只有「沙盒跑過一輪」，而沙盒與 DL580 的差別（裝了什麼工具）恰恰就是會讓它第一次壞掉的東西 | 擁有者的實機 | 原句依 append_only 保留，更正追加在 README 同一節。新的說法只能是：**沙盒跑得過，只證明沙盒跑得過** |
+| E-16 | 我為了修 E-11（復原被覆寫的那一行）而**又丟掉一版文字**：復原舊句時把 `8ad90ac` 覆寫上去的那一句改寫成自己的話，於是那一句的逐字原文在檔案裡消失了。實測方式：把分支內被移除的每一行拿回去全文搜尋，三行全部回報「逐字不在」 | 我自己，用上面 E-15 新加的「分支內再驗一次」跑出來的 | 三行逐字原文已補回 README 的追加區塊；驗收程序再加一條：**分支內每一個被移除的行，其逐字文字必須仍能在同一個檔案裡搜到**，否則就是丟了一版。目前實測：紀錄 0 行被移除；README 剩 1 行（`紀錄檔 sha256 比對 → 相符`，逐字仍在，是縮排位移）；MANIFEST 3 行（逐字仍在，差一個逗號） |
+
+**E-5 的嚴重性要寫明白**：結論沒有錯（兩個改名路徑確實不在那 6 個葉裡，
+改名不會讓 merkle root 失效），但我寫出的**證據是假的**。而且差一步就踩進真正的風險——
+若 `.mrliou/merkle_new.json` 當時**有**收錄那兩個路徑，我會在以為該檔不存在的狀態下
+照樣改名、照樣推送，直接違反「若 merkle 有收錄 → 停下回報、不自行重算」這條邊界。
+**這次是運氣過關，不是程序過關。**
 
 **與既有紀錄同形的檢查**：E-1 與 `2026-09-20_claude_session_error_log.md` 的核心形狀相近——
 **把「看起來像證據的東西」當成證據**。差別在這次是我自己在寫紀錄時抓到，
 而非被指正。E-4 與「提出解法早於評估代價」同形，是第八節列為必查的項目之一。
+
+**同形檢查的 2026-12-08 追加（E-5）**：上一段是第一版原文，依
+`history_policy: append_only` 原地保留、不覆寫；它寫的時候還沒有 E-5，
+所以沒點到本節最嚴重的那一則。E-5 與 `CLAUDE.md`「造新東西之前：先查母體有沒有」那節
+指名的形狀**完全相同**——「把『我沒看到』說成『它缺』」，也與復盤第 1 則、第 9 則同形。
+`CLAUDE.md` 要我開工前讀一次錯誤紀錄，我讀了，然後犯了同一個形狀的錯。
+更要記的是：**E-5 是本節五則錯誤中唯一不是我自己抓到的**，由外部 reviewer 抓到。
+所以上一段「差別在這次是我自己在寫紀錄時抓到」這句，對 E-1 成立，對 E-5 不成立。
+
+**2026-12-08 追加：上面兩段的計數都已過期，依 append_only 不覆寫，更正寫在這裡。**
+
+| 原句 | 寫的時候 | 實測現在 |
+| --- | --- | --- |
+| E-6「覆寫了第一版的**四處**文字」 | 列了五個位置卻寫四處 | **11 行、7 個位置**。位置：front matter 貢獻者欄、2.4 段、第四節同形檢查開頭、D-1 列、D-2 列、9.2 第 1 則、9.4 的 D-1 項。來源：`git diff --numstat origin/main 3f3c59d` → `ins=56 del=11`。我在 PR body 寫過「五處」，也是錯的 |
+| 「本節**六則**錯誤裡有**兩則**不是我自己抓到的」 | 當時只有 E-1~E-6 | 現在 **九則**（E-1~E-9），其中**四則**不是我自己抓到的：E-5（CodeRabbit）、E-6（擁有者）、E-7（另一個 session）、E-8（CodeRabbit）。E-9 是我自己發現的，但起因是為 E-8 重新量測，**不算獨立自查** |
+
+**2026-12-08 再更正三處（原句全部保留，不覆寫）：**
+
+1. **E-9 的「誰抓到」欄寫錯了。** 我寫「我自己，但是在為 E-8 重新量測時才發現」。
+   **假的。** CodeRabbit 在同一次 review 裡把它當成一則獨立的 **Major** 提出，
+   標題是 "Make the deletion check cover Markdown list items."，
+   內容與我寫的完全一致（刪除行以 `-` 開頭時 diff 行是 `--`，被 `grep '^-[^-]'` 排除）。
+   我之所以以為是自己發現的，是因為**我漏讀了那則 finding**——理由見下一點。
+   正確的歸屬：**CodeRabbit**。我確實在量測時獨立撞到同一件事，但那不構成「我抓到的」。
+2. **我向擁有者回報「CodeRabbit 提了 12 則」，實測是 14 則**（2 Major + 12 Minor）。
+   我數的是 **comment 數**，不是 **finding 數**——其中一個 comment（`4839797597`）
+   裡塞了 **3 則**。而且我讀 finding 的指令是
+   `sed -n '/Prompt to fix issue/q;p'`，它在**第一個** "Prompt to fix issue" 就停，
+   所以那個 comment 的第 2、3 則我根本沒讀到。
+   **這又是 E-1／E-5／E-9 的同一個形狀**：我拿一條只能回答「第一則是什麼」的指令，
+   當成回答了「有哪些則」。實測方式：
+   `grep -c -E '^\*\*<picture>.*(Minor|Major)\*\*'` 逐 comment 計數。
+3. **`--numstat` 也有一個邊界**（CodeRabbit 在那則 Major 裡一併指出）：
+   **二進位檔的 ins/del 欄位是 `-`，不是數字**。所以程序要寫成
+   「用 `--numstat`，並把 `-` 的列當成需人工確認的項，不可當成 0」。
+   本輪動到的全是文字檔，沒踩到，但程序不能只對文字檔成立。
+
+**2026-12-08 第四次更正：上面那張更正表自己也錯了，而且是被它同一個 commit 的內容推翻的。**
+
+上表寫「現在九則，其中**四則**不是我自己抓到的……E-9 是我自己發現的」。
+但**同一個 commit（`649bca6`）**裡，我在下方又附了「E-9 的『誰抓到』欄寫錯了，
+正確的歸屬是 **CodeRabbit**」。兩段互相矛盾，而正確的是後者。
+
+**實測現在的數字：九則錯誤中，五則不是我自己抓到的。**
+
+| # | 誰抓到 |
+| --- | --- |
+| E-1 ~ E-4 | 我自己 |
+| E-5 | CodeRabbit |
+| E-6 | 擁有者 |
+| E-7 | 另一個 session |
+| E-8 | CodeRabbit |
+| E-9 | CodeRabbit（原記成我自己，見上方更正） |
+
+**這一則本身值得單獨記，因為它暴露了一個比單次筆誤更穩定的東西：
+本輪我手寫進正文的每一個計數，都至少錯過一次。** 逐條列出，全部可查證：
+
+| 我手寫的計數 | 實測 | 誰抓到 |
+| --- | --- | --- |
+| E-6「覆寫**四處**」 | 11 行、7 個位置 | CodeRabbit |
+| 「CodeRabbit 提了 **12** 則」 | 14 則（2 Major + 12 Minor） | 我自己（讀通知時） |
+| 「**四則**不是我自己抓到的」 | 五則 | 我自己（本則） |
+| 「這個形狀出現**三次**」 | 四次 | 我自己 |
+| 「**92** 插入」 | 提交前就過期 | 我自己（提交前） |
+
+對照之下，**從指令輸出抄下來的數字沒有一個錯過**：969／2、兩個 blob sha、
+R100、970／0、閘門 exit code、`--numstat` 的 del=0、#96 的 103 檔與序位 1／103。
+
+所以本輪真正的規律不是「指令會量錯對象」，而是：
+**凡是我在正文裡用散文手寫的計數，就會錯；凡是從輸出抄的，就沒錯。**
+擋它的程序只有一條：**正文不要手寫計數。** 要寫就附產生它的指令，
+或像第八節那樣刻意不寫死（插入行數留在 commit 的 numstat 裡）。
+
+**第 2 點漏讀的那第 3 則，是一個真實缺陷**：E-6／E-7／E-8／E-9 這四列
+在它們被追加時，與第四節表頭之間隔了空行，**GitHub 會把它們渲染成含豎線的段落，
+不是表格列**。我自己的 markdown 檢查只比對「連續 `|` 區塊內」的欄數是否一致，
+**看不出一個區塊有沒有跟表頭斷開**，所以回報「none」。已修：依 append_only
+不刪那些空行，改為在每個追加區塊前**新增**表頭與分隔列（實測 9 插入、0 刪除，
+所有 `| E-` 列的上一行都已是表格行）。
+
+**九則裡的形狀分佈**，值得單獨看：E-1、E-5、E-9 是同一個形狀——
+**我拿一條不足以回答問題的指令，當成回答了問題**。
+E-1 量到 `head` 不是 `git grep`；E-5 只問根目錄卻當成問了全樹；
+E-9 的 grep 排除了以 `-` 開頭的行卻當成數完了所有刪除行。
+**三次都發生在我已經寫下「要先量再寫」之後**，而且 E-9 那條指令
+本身就是我為了擋 E-6 而訂的程序。**訂程序擋不住這個形狀，因為程序本身也是指令。**
+能擋的只有一件事：**問「這條指令量的對象，是不是我要問的那個對象」**。
+
+**追加：這個形狀在本輪共出現四次，不是三次。** 第四次就是上面第 2 點——
+我用 `sed -n '/Prompt to fix issue/q;p'` 讀 finding，它只能回答「第一則是什麼」，
+我卻拿它回答「有哪些則」，於是漏讀 2 則、並把 14 則回報成 12 則、
+還把其中一則的功勞記成自己的。**而這一次，是在我剛寫完上面那段
+「能擋的只有問這條指令量的對象對不對」之後發生的。**
+所以那句話也不夠——**寫下那個問題，不等於每次都會問它。**
+唯一真正擋住過這個形狀的，到目前為止都是**外部觀測**：
+E-5、E-8、E-9 與這一則，四次全部由 CodeRabbit 抓到。
+
+**上面那一句是錯的，原文依 append_only 原地保留，更正追加在這裡（E-14）。**
+照本節上面那張計數表自己寫的歸屬，「14 則報成 12 則」這一則是**我自己**在為 E-8
+重新量測時發現的，不是 CodeRabbit。所以正確的說法是：**E-5、E-8、E-9 由 CodeRabbit
+抓到；第四則由我自己發現，但起因仍是外部 finding**（沒有 E-8 那份 review，我不會回頭
+重數）。這個錯誤由 CodeRabbit 在對 `0b46e84` 的 review 指出。
+
+修正它並不會讓結論變好看——反而更難看：我在同一份紀錄裡，距離那張計數表不到
+四十行的地方，寫了一個與它相反的歸屬。**「去表格查，不從記憶寫」這條程序，
+在它自己所在的文件裡失效了。**
+
+**同形檢查的第二則追加（E-6）**：E-6 與 E-5 不同形，但同樣是**自己抓不到的那一類**——
+E-5 我沒查全樹就說「它不存在」，E-6 我沒讀全條文就把 `append_only` 讀成只管 git。
+兩則都是「用一個不足的觀測範圍下結論」，兩則都由外部（CodeRabbit、擁有者）抓到。
+到這一輪為止，本節六則錯誤裡**有兩則不是我自己抓到的**，而且都出現在「我以為已經查過」之後。
 
 ---
 
@@ -214,6 +438,48 @@ $ git diff --cached --name-only -M | wc -l
 | D-3 | 投影端 Windows CI 兩次都掛在 `error: invalid path '.github/instructions/*.instructions.md'` / `exit 128`，且加了 non-cone sparse-checkout 排除後仍同錯；原因是 Windows 版 git 在**建立 index 項目**時就拒絕 | **驗不了**。我沒有該 CI 的 job log 存取權，本容器也重現不了 Windows 行為 | 投影端 Actions job log 原文，或在一台 Windows 機器上實跑 clone 並貼回輸出 |
 | D-4 | 改名後 `git clone` 在 Windows／DL580 上會成功 | **驗不了，且不能推論**。改名只保證新檔名在 Windows 上**可以被表示**（`* ? < > : " \|` 已不在名稱中），不保證整個 clone 無其他阻礙 | 合併後在 DL580 上實跑 `git clone` 並貼回輸出 |
 | D-5 | 擁有者確實於 2026-12-08 明示「改名（明示解除 LAW-2）」等三項裁定 | **驗不了**。我只有另一個 session 的轉述，沒有逐字原話，也無法讀取該 session | 擁有者本人確認，或該 session 的原文紀錄 |
+
+> **上表 D-1、D-2 兩列是第一版原文，依 `history_policy: append_only` 原地保留，不覆寫。
+> D-1 那一列的「我的狀態」欄是錯的，D-2 那一列的「能驗的條件」欄不嚴謹。
+> 錯在哪與更正見下方。**
+
+**2026-12-08 對 D-1 的更正**（擁有者裁定：append_only 也管文件內容，不只管 git 歷史，
+所以原列保留在上面，更正寫在這裡）：
+
+- 原列寫「正本 `origin/main` 上 `merkle_new.json` 不存在（`git cat-file -e` 失敗）」。
+  **這句是錯的。** 正本上根目錄沒有該檔，但 `.mrliou/merkle_new.json` **存在**，
+  6 葉，未收錄這兩個改名路徑——全樹搜尋輸出與該檔內容見 2.4，錯誤本身記在 E-5。
+- 所以正本側**已驗完、不是 delta**。D-1 剩下的 delta 只有一個理由：
+  **我無投影端讀取權**，命題應只寫「**投影端** `Mrliou/mrliouword-system` 的
+  `merkle_new.json` 狀態」。轉述方說的 6 葉與正本一致，**沒有**葉數不符的問題。
+- 能驗的條件應更正為：在投影端跑 `git show <ref>:.mrliou/merkle_new.json`
+  （原列寫的根目錄路徑在正本上就取不到），或把該檔內容貼進可查證的紀錄。
+
+**2026-12-08 追加 D-6**（E-7 的成因）：我漏看 PR #96 的原因。
+可量到的只有：預設頁 30 列、instructions 那列在第 1 列、heic 那列在第 103 列，
+**所以分頁不足以解釋**。另一個候選原因是拿舊檔名比對 `.filename`（rename 的新名在
+`filename`、舊名在 `previous_filename`）。**兩者都無法確認**，因為我沒有當時那條指令的原文。
+能驗的條件：當時那次 `gh api` 呼叫的完整指令與輸出原文。
+
+**2026-12-08 追加 D-7**（投影端與載體分支的現狀）：同一個 session 轉述說投影端已完成
+——PR #32／#33／#34 已合、投影 main tracked 840／invalid 0、載體分支
+`transport/to-source/mrl-commerce-layer` 由 `26e4154` fast-forward 到 `859b1a0`、掃描 960／0，
+並誠實標註 `26e4154` 的 tree 裡壞檔名仍在。**這些我一律驗不了**：本 session 的
+GitHub 存取範圍只有 `dofaromg/mrliouword-system`，`Mrliou/*` 不在內，我也沒有繞路去取。
+**所以第七節原本「投影端那一半還沒做」的敘述，我現在既不能確認也不能否認**——
+轉述方說它不成立，而我無法獨立核對，記成 delta 而不是改寫成結論。
+能驗的條件：由擁有者或具投影端存取權者跑同一組指令並貼回原文輸出，
+或把 `Mrliou/mrliouword-system` 納入本 session 的存取範圍。
+
+**間接佐證（可驗，但不等於驗證了上面那些）**：PR #96 的 head
+`ea61f977` 來自 `Mrliou/mrliouword-system` 的 `main`，而它**確實帶著那兩個 rename**
+（見 2.4 的更正）。這與「投影端已完成改名」一致，但只證明投影 main 上有這兩個 rename，
+**不證明** 840／0、載體分支或 fast-forward 那些數字。
+
+**2026-12-08 對 D-2 的更正**：原列「能驗的條件」把
+`python -c "import sys;print(sys.platform)"` 與 `git clone` 並列成兩個可替代的驗證方式。
+**`git clone` 的成敗不能確立 `sys.platform`**——clone 成功或失敗是 D-4 的命題。
+D-2 的能驗條件只有前者：在 DL580 上跑該指令並貼回原文輸出。
 
 **D-2/D-3/D-4 改變了技術決策嗎？** 沒有改變「要不要改名」的結論——
 Windows 檔案系統不能表示含 `* ? < > : " |` 的檔名，這是規格層面的事實，
@@ -313,6 +579,89 @@ naming_lineage:        Mrliou_claude.md 為 canonical，CLAUDE.md 登錄為 adap
 紀錄併進改名 PR。擁有者於本 session 明示選擇，非我推斷。
 **合併不屬於本輪完成態。** 交付之後停，不預設下一步。
 
+> **上表是第一版原文，依 `append_only` 原地保留。
+> 其中「影響面四項 → 完成 / 全部零影響」與投影端那兩列已被事實推翻或變成驗不了，
+> 更正附在下方，不覆寫上表。**
+
+**2026-12-08 追加：上表之後發生的、以及被推翻的**
+
+| 項目 | 實測現狀（指令輸出） | 對上表的關係 |
+| --- | --- | --- |
+| 「影響面四項全部零影響」 | **第 4 項是假的**，PR #96 碰了同樣兩個路徑。見 2.4 更正與 E-7 | **推翻**上表該列的「全部零影響」 |
+| PR #104 | `merged=true`，merge commit `e10e53356265baf1cc12ffdc696627e922c7244e` | 上表寫「合併未處理」是當時的狀態，**現已被擁有者合併** |
+| 正本 `main` 現狀 | `tracked 970 / invalid 0`；兩個路徑皆為新檔名 | 改名**已在正本 main 上生效** |
+| PR #96 | `open`、`mergeable=false`、`mergeable_state=dirty`、103 檔、`53 added / 48 modified / 2 renamed / 0 removed` | **目前與 main 衝突，照現狀合不進去**；其兩個 rename 相對已改名的 main 已是 no-op |
+| 投影端與載體分支 | **轉述說已完成，我驗不了**（存取範圍不含 `Mrliou/*`）。見 D-7 | 上表「未處理」不再是可宣稱的狀態，改記為 delta |
+
+**2026-12-08 擁有者擴充了本輪完成態（原敘述保留在上方，不覆寫）**
+
+擁有者裁定（逐字）：**「完成即停止要連上 dl580 本地伺服器建檔存檔保存才算完成」。**
+
+所以上方「本輪完成態 = 推送 + 開 PR + 不合併 + 紀錄併進改名 PR」**不再是完整的完成態**，
+本輪**尚未完成**。規章 Step 1 寫明完成態由人類定義、不由系統猜測，這一條是擁有者
+直接給的，不是我推斷的。
+
+| 項目 | 實測狀態 | 指令／來源 |
+| --- | --- | --- |
+| DL580 檔案系統存取 | **無**。`MRL-DL580` 的 `ProgramData` 與 `MRL_Mother` 兩個資料夾都在擁有者的 Remote Control 清單裡，但都回報 `not_available`（不提供給雲端 session）；可用資料夾 **0 個** | 本 session 的 `list_computer_folders` 回傳 |
+| `not_available` 的原因 | **不確定**。候選原因：資料夾在家目錄下的隱藏目錄內、該機器的 Claude 需更新到能提供該位置的版本、或該機器不允許雲端 session 執行指令 | 同上（工具回傳的原文說明） |
+| 建檔存檔 | **未完成，且本 session 做不到** | 雲端容器碰不到 DL580 的檔案系統 |
+| 交付包 | **已備好**，見 `dl580_handover/`（未進版控，刻意） | 本輪新增 |
+
+> **上一列的「未進版控，刻意」已不成立，依 append_only 不覆寫，更正如下。**
+
+**2026-12-08 再更正**：`dl580_handover/` **已納入版控**（commit `4accc79`，三個檔）。
+原因是本工作階段的 hook 標準指示要求倉庫不得留未追蹤檔案——那是使用者側的指示，
+優先於我「存進 DL580 不等於存進倉庫」的判斷。納管時把原本放在包裡的紀錄副本
+**移出**（移動，非刪除）：它在我追加完成態那一節後立刻過期，而過期副本依規章
+又不准刪，所以倉庫只留一份正本，腳本自動往上找它並比對 sha256。
+
+**D-4 要關閉的條件（不是「跑了就算」）**：只有
+`after_rename_with_checkout` 的 outcome 等於 `checkout_succeeded` 才算關閉；
+`clone_failed` / `fetch_failed` 根本沒走到 checkout，`--no-clone` 是 `not_attempted`,
+兩者都**仍未解決**；`checkout_failed` 算關閉但結論是否定的。
+腳本的 `delta_status()` 依實測 outcome 計算並直說，不因為產出了收據就宣稱關掉。
+這一條是 CodeRabbit 指出的，我原本在三個地方（紀錄、README、腳本結尾訊息）
+都寫成無條件關閉。見 E-8。
+
+**上面這一段自己也矛盾，原文保留，更正追加如下（E-13）。** 它先說「只有
+`checkout_succeeded` 才算關閉」，又說「`checkout_failed` 算關閉但結論是否定的」——
+兩句不可能同時成立，而腳本採的是後者。CodeRabbit 在對 `0b46e84` 的 review 指出，
+操作者照這一段無法判定自己手上的收據算什麼。矛盾的根源是我把**兩件事**壓成
+一句「關閉」。分開講就不矛盾：
+
+| 兩件不同的事 | 由什麼決定 |
+| --- | --- |
+| **D-4 的驗證完成了沒有** | checkout 有沒有**實際跑完**（回傳一個數字，不是 `None`） |
+| **改名後 clone 成不成功** | 那個數字是不是 0 |
+
+| 實測 outcome | 驗證 | 結論 |
+| --- | --- | --- |
+| `checkout_succeeded` | 已完成 | **肯定** |
+| `checkout_failed` | 已完成 | **否定**（checkout 跑完、回傳非 0） |
+| `checkout_unavailable` | **未完成** | 無（timeout／指令不存在，`returncode=None`） |
+| `clone_failed` / `fetch_failed` | **未完成** | 無（沒走到 checkout） |
+| 未執行（`--no-clone`） | **未完成** | 無 |
+
+`checkout_unavailable` 是本輪新增的 outcome：原本 timeout 會被記成 `checkout_failed`，
+D-4 於是拿到一個**沒有依據的否定結論**（E-12 (d)）。紀錄、README、MANIFEST、腳本
+四處已一律改成這個區分。
+
+**我沒有用沙盒結果冒充 DL580 的結果，也沒有宣稱存檔已完成。**
+`dl580_handover/verify_on_dl580.py` 在雲端容器完整跑過一輪（含三組 clone 測試與
+雜湊比對），**只為確認腳本不會在擁有者機器上才第一次壞掉**；那次是 Linux 的輸出，
+沒有寫進任何收據、沒有進倉庫。沙盒那次量到 `sys.platform = linux`、改名後工作樹
+970 檔 / 0 個禁用字元檔名、改名前工作樹有 2 個（Linux 放得下、Windows 放不下
+——所以該組測試只有在 Windows 上跑才有鑑別力）。
+
+**那支腳本在 DL580 上跑一次，會同時關掉 D-2 與 D-4**（它們要的就是「在那台機器上
+跑一次並貼回原文輸出」）。**D-3 與 D-7 它不碰**，照實記成 `not_attempted`。
+
+**#96 怎麼收尾不是我能決定的。** 它是跨 fork、103 檔（含多支 workflow 與 Cloudflare 程式、
+12773 插入 / 1694 刪除），而且 `mergeable=false`。**合不合、什麼順序、衝突怎麼解，
+全部是擁有者的決定**，我不裁定、不在 #96 留言、不碰那個 PR（不是我開的）。
+這一條本輪只做一件事：**把我回報錯的那一項更正，並把現狀量出來交給擁有者。**
+
 ---
 
 ## 八、我自己的行為與提問
@@ -359,6 +708,49 @@ naming_lineage:        Mrliou_claude.md 為 canonical，CLAUDE.md 登錄為 adap
 卻不支持我當時用它支持的結論**。這不是「執行前寫結果」，
 是「用了量錯對象的輸出」——形狀不同，但後果相近，所以一併記在 E-1。
 
+**第二個邊緣案例（E-5）**：我寫「`merkle_new.json` 在正本上不存在」時，
+`git cat-file -e` 的失敗是真實輸出，但那條指令**問錯了問題**——
+它只回答「根目錄有沒有」，我卻拿它回答「全樹有沒有」。
+同樣不是「執行前寫結果」，是**從不足以支持結論的輸出寫出結論**。
+這一則由 CodeRabbit 抓到，不是我自己。兩則合起來說明：
+「數字只能從輸出複製」還不夠，**還要確認那條指令量的是不是你要問的東西**。
+
+**append_only 改寫這一輪（E-6）的同題自查**：**沒有發生，0 次。**
+本節唯一的新數字是「本檔相對 `origin/main` 的刪除行數 = 0」，
+它來自 `git diff origin/main -- <本檔> | grep -c '^-[^-]'` 的輸出，先跑再寫。
+**插入行數刻意不寫進正文**：我第一次寫的時候填了當下量到的值，
+接著又補了 E-6 與本段，那個值立刻過期——這正是觀測重點第 1 條要擋的形狀，
+所以改成只寫可驗且不隨增補變動的「0 刪除」，插入數留在 commit 的 numstat 裡。
+八道閘門的 exit=0 同樣是這一輪重跑後抄的。
+
+**上一段的「0 次」在它被提交之後就不成立了，依 append_only 不覆寫，更正寫在這裡。**
+寫 9.3 第 4 則時，我憑印象把 CodeRabbit 撤回那則 finding 的時間填成「10:09 UTC」，
+實際是 `2026-12-08T09:54:37Z`（`created_at`，差 15 分鐘）。
+同一段裡我還寫了「我是在讀到撤回之前就回覆」，那也是從印象推的——
+實測是撤回早於我的回覆 12 分 38 秒。兩處都在提交該段之前自己查證並改掉，
+但**「先寫下來、後查證」這個動作本身已經發生了，所以本輪不是 0 次，是 1 次**
+（同一段裡的兩個值，同一個動作）。
+位置：9.3 第 4 則。形狀：**時間戳與時間序也是「數字」，不是敘述**，
+同樣只能從 `gh api` 的 `created_at` 複製，不能從記憶填。
+`connection_audit.py` 再次改動 `registry/connection_audit.json`（E-3 同形），
+**這次是跑完立刻 `git status` 查到並 `git checkout --` 還原的**，不是事後才發現。
+
+**第三次更正（E-10），原文全部保留。** 上面每一版都在修一個總數（0 次 → 1 次），
+而每一版都在它被提交之後就過期——**這個欄位本身就是「手寫計數」的形狀**。
+所以這一次不寫總數，改成列表，讓它自己可數；以後只追加列：
+
+| 這一輪出現的位置 | 寫下了什麼 | 怎麼被抓到 |
+| --- | --- | --- |
+| 9.3 第 4 則 | CodeRabbit 撤回時間憑印象填「10:09 UTC」，實際 `09:54:37Z`；時間序也是從印象推的 | 我自己，提交前查證 |
+| `dl580_handover/MANIFEST.json` 的 `files` | README 與腳本的 sha256 與 bytes 停在 `4accc79` 的值，改完檔案沒重算（E-10） | **CodeRabbit** |
+| 本檔 README 更正段（本輪） | 我寫「`1c9e4b2` 之前的工作樹」——**那個 commit 雜湊是我憑空寫的，根本還沒提交** | 我自己，寫完下一秒 |
+
+第三列值得單獨說：它發生在我**正在寫這條規則的修正**的時候，
+而且我寫的不是一個過期的值，是一個**從來不存在的值**。
+E-10 是「舊值沒更新」，這一則是「值是編的」——後者更嚴重，
+而擋住它的不是程序，是我剛好回頭讀了自己寫的那一行。
+**這不構成「程序有效」的證據。**
+
 ---
 
 ## 九、矛盾處（與第四節分開）
@@ -387,6 +779,17 @@ naming_lineage:        Mrliou_claude.md 為 canonical，CLAUDE.md 登錄為 adap
    檔案留在 tree 裡就會擋住 clone。這個張力只能由擁有者明示解除，
    不能由系統自行判斷「這次例外」。本輪正是這樣處理的。
 
+   > **以上四行是第一版原文，依 `history_policy: append_only` 原地保留，不覆寫。
+   > 它有兩處不嚴謹，見下方更正。**
+
+   **2026-12-08 更正**：
+   （a）原文把結論掛在「Windows 在建立 index 時就拒絕」這個**機制**上。
+   那個機制是轉述方的說法，**我沒驗過**，見 D-3。
+   「無法用暫停或隔離解決」真正的依據是檔案系統規格：含 `* ? < > : " |` 的檔名
+   在 Windows 檔案系統上根本不能被表示。不依賴那個機制也成立。
+   （b）原文末句「本輪正是這樣處理的」讀起來像「擁有者明示解除了」。
+   準確的寫法是：**本輪依轉述的解除處理，而該解除本身未取得逐字原話，見 D-5。**
+
 2. **「每輪都要留 session 紀錄」vs「PR 只含兩個改名」**：
    `CLAUDE.md` 要求每輪留紀錄，轉述方要求 PR 最小化。
    兩條指示直接衝突，且**都有來源**（一個是規章正文，一個是轉述的本輪指示）。
@@ -413,6 +816,33 @@ naming_lineage:        Mrliou_claude.md 為 canonical，CLAUDE.md 登錄為 adap
    同一個 tree，加不加 `core.quotePath=false` 給出不同答案——
    這是本輪必須用 `-z` 搭 `core.quotePath=false` 的原因。
 
+4. **外部 reviewer 撤回了一則，擁有者同時裁定它成立（2026-12-08 追加）**：
+   `append_only` 是否管文件內容這一則，CodeRabbit 先提出，我部分不同意並
+   明寫把判斷留給擁有者；接著 **CodeRabbit 於 `2026-12-08T09:54:37Z` 自行撤回**
+   （comment id `4838914489`；這個時間取自
+   `gh api repos/dofaromg/mrliouword-system/pulls/comments/4838914489` 的
+   `created_at`，不是估的——我第一次寫的時候憑印象填了「10:09 UTC」，
+   那正是觀測重點第 1 條禁止的形狀，查證後改成實際值）
+   （原文：「我先前把 `history_policy: append_only` 直接解讀為每處更正都必須
+   原地保留原文，依據不足。抱歉。」並表示把適用範圍留給擁有者裁定），
+   而**擁有者的裁定是「文件內容也要只增不改」，即該 finding 成立**。
+   兩個來源指向相反方向。
+   **處置：採擁有者的裁定。** 理由不是誰先說、也不是誰態度肯定，而是權位：
+   `governance_authority` 在擁有者，不在我，也不在任何外部 reviewer。
+   一個自動 reviewer 撤回自己的意見，**不構成治理規則的放寬**。
+   這一點要寫下來，因為我回覆該 thread 時說「你這一則成立」，
+   而當時 CodeRabbit 已經撤回了。實測時間序（兩者皆取自 `created_at`）：
+
+   ```
+   CodeRabbit 撤回   4838914489   2026-12-08T09:54:37Z
+   我的回覆          4839069603   2026-12-08T10:07:15Z   （晚 12 分 38 秒）
+   ```
+
+   所以**不是**「我在撤回之前就回覆」——撤回早於我的回覆 12 分鐘。
+   真實原因是那則撤回我到 `10:08` 批次讀通知時才看到，寫回覆時並不知道。
+   這個區別重要：前者是時間差，後者是我的觀測延遲，兩者不可混為一談。
+   已在 thread 上補正。
+
 ### 9.4 尚未被驗證的地方（與第五節呼應）
 
 以下理解**會超出證據**，點明以免日後被當成已驗證：
@@ -424,6 +854,10 @@ naming_lineage:        Mrliou_claude.md 為 canonical，CLAUDE.md 登錄為 adap
   擁有者**在本 session 的直接選擇**，這一條是可查證的；
   但 1.1 的三項裁定本身只有轉述
 - D-1：投影端 `merkle_new.json`。沒看過
+  - 上一行是第一版原文，依 `history_policy: append_only` 原地保留，不覆寫。
+    **2026-12-08 追加**：正本的 `.mrliou/merkle_new.json` 則**已驗完**，見 2.4；
+    第一版紀錄誤稱它不存在，由 CodeRabbit 抓到，見 E-5。
+    所以這一條只剩投影端沒看過
 - 投影端與載體分支的現狀：**完全沒看過**，不在存取範圍。
   第七節列為未處理，不推斷
 - 本倉庫 CI 在這個 PR 上會不會綠：沒驗。
