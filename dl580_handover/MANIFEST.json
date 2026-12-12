@@ -117,10 +117,18 @@
       "bytes": 13041
     },
     "verify_on_dl580.py": {
-      "sha256": "3abc4178197d7c721a59cb058e3cd471a18aad337214f1c2464d0c44b89d1956",
-      "bytes": 28023
+      "sha256": "362fead5538635bd5a9a2af14f4258649cce14650226bf030339492063c3344b",
+      "bytes": 30977
     },
     "superseded_measurements": [
+      {
+        "_note": "353d448 當時的腳本值。之後依 CodeRabbit 對 353d448 的 review 再修（git_lfs_off 套到 fetch/checkout、render_md 補工作樹證據），見紀錄 E-18 一列之前的 E-17。",
+        "at_commit": "353d448",
+        "verify_on_dl580.py": {
+          "sha256": "3abc4178197d7c721a59cb058e3cd471a18aad337214f1c2464d0c44b89d1956",
+          "bytes": 28023
+        }
+      },
       {
         "_note": "0283497 當時的值，依 append_only 逐字保留——不讓任何一版量測消失。E-16 的程序（分支內被移除的每一行，逐字必須仍搜得到）就是用來擋這個的，而它這一次確實抓到了。",
         "at_commit": "0283497",

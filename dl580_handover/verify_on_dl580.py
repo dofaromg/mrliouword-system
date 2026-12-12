@@ -126,6 +126,27 @@ def scan_invalid(root):
     return {"files_walked": total, "invalid_count": len(bad), "invalid_paths": bad}
 
 
+def git_lfs_off(*args):
+    """把 LFS 過濾器關掉的 git 指令。
+
+    **`-c` 只作用於這一個 git 行程，不會寫進 clone 出來的 repo。** 實測：
+    clone 完進去查 `git config --get filter.lfs.smudge`，拿到的是那台機器自己的設定，
+    不是我傳的 `cat`。所以 clone、fetch、checkout **每一條都要自己帶**，
+    只給 clone 帶是不夠的——CodeRabbit 在對 `353d448` 的 review 指出這一點。
+
+    漏掉 checkout 的後果很具體：clone 那一步被繞過去了，checkout 卻用機器原本的
+    過濾器，於是在沒裝 git-lfs 的機器上可能回非 0，收據記成 `checkout_failed`，
+    `delta_status()` 就給 D-4 一個**否定結論**——而那是 LFS 失敗，不是檔名失敗。
+    """
+    return [
+        "git",
+        "-c", "filter.lfs.smudge=cat",
+        "-c", "filter.lfs.clean=cat",
+        "-c", "filter.lfs.process=",
+        "-c", "filter.lfs.required=false",
+    ] + list(args)
+
+
 def walk_worktree(root):
     """實際走訪工作樹（排除 .git），證明有沒有簽出檔案。
 
@@ -180,14 +201,7 @@ def clone_test(ref, label, do_checkout):
     # git-lfs 在不在，另外量、另外記（見 lfs_probe），不混進這個結果裡。
     # 這一行原本是（逐字保留，依 append_only 不讓任何一版文字消失）：
     #     cmd = ["git", "clone", "--no-tags", "--filter=blob:none"]
-    cmd = [
-        "git",
-        "-c", "filter.lfs.smudge=cat",
-        "-c", "filter.lfs.clean=cat",
-        "-c", "filter.lfs.process=",
-        "-c", "filter.lfs.required=false",
-        "clone", "--no-tags", "--filter=blob:none",
-    ]
+    cmd = git_lfs_off("clone", "--no-tags", "--filter=blob:none")
     if not do_checkout:
         cmd.append("--no-checkout")
     cmd += [REPO_URL, target]
@@ -197,7 +211,7 @@ def clone_test(ref, label, do_checkout):
         result["outcome"] = "clone_failed"
         return result
 
-    step = run(["git", "fetch", "--depth", "1", "origin", ref], cwd=target)
+    step = run(git_lfs_off("fetch", "--depth", "1", "origin", ref), cwd=target)
     result["steps"].append(step)
     if step.get("returncode") != 0:
         result["outcome"] = "fetch_failed"
@@ -230,7 +244,7 @@ def clone_test(ref, label, do_checkout):
         )
         return result
 
-    step = run(["git", "checkout", "--force", ref], cwd=target)
+    step = run(git_lfs_off("checkout", "--force", ref), cwd=target)
     result["steps"].append(step)
     result["checkout_returncode"] = step.get("returncode")
     if step.get("returncode") == 0:
@@ -516,7 +530,21 @@ def render_md(r):
     out.append("python_version: %s" % m.get("python_version", "").replace("\n", " "))
     gv = r.get("git_version", {})
     out.append("git --version: %s" % (gv.get("stdout", "") or gv.get("error", "")).strip())
+    lp = r.get("lfs_probe", {})
+    out.append(
+        "git lfs version: %s (returncode=%s)"
+        % (
+            ((lp.get("stdout") or "") or (lp.get("stderr") or "") or lp.get("error", "")).strip().replace("\n", " ")
+            or "（無輸出）",
+            lp.get("returncode"),
+        )
+    )
     out.append("```")
+    out.append("")
+    out.append(
+        "> git-lfs 在不在，**不影響 D-4 的判定**：clone／fetch／checkout 都帶著 "
+        "`-c filter.lfs.smudge=cat -c filter.lfs.process= -c filter.lfs.required=false` 執行。"
+    )
     out.append("")
     out.append("## 二、clone 實跑（關閉 D-4）")
     out.append("")
@@ -552,6 +580,33 @@ def render_md(r):
             for p in scan["invalid_paths"]:
                 out.append("  BAD: %s" % p)
             out.append("```")
+            out.append("")
+        # --no-checkout 那一組的證據：index 與工作樹**分開**列。
+        # CodeRabbit 在對 353d448 的 review 指出，原本只有 JSON 有這一段，
+        # 而 README 允許只交回 .md——那樣「有沒有真的沒簽出」在可讀收據裡就沒有證據。
+        nc = ct.get("before_rename_no_checkout", {})
+        if nc:
+            out.append("`--no-checkout` 那一組的工作樹證據：")
+            out.append("")
+            out.append("```")
+            out.append("index_listing_status: %s" % nc.get("index_listing_status"))
+            out.append("index_files_listed:   %s  (git ls-files，列的是 index，不是工作樹)"
+                       % nc.get("index_files_listed"))
+            ww = nc.get("worktree_walk") or {}
+            out.append("worktree_walk.status:      %s" % ww.get("status"))
+            out.append("worktree_walk.files_walked: %s" % ww.get("files_walked"))
+            out.append("worktree_walk.dirs_walked:  %s" % ww.get("dirs_walked"))
+            out.append("worktree_walk.top_level:    %s" % (ww.get("top_level_names"),))
+            for e in (ww.get("errors") or []):
+                out.append("  WALK-ERROR: %s" % e)
+            if ww.get("error"):
+                out.append("  WALK-ERROR: %s" % ww["error"])
+            out.append("```")
+            out.append("")
+            out.append(
+                "> `worktree_walk` 才是「沒簽出」的證據（實走目錄）。"
+                "`status` 不是 `walked` 時代表**量不到**，不是量到 0。"
+            )
             out.append("")
         out.append("<details><summary>每一步的原始輸出</summary>")
         out.append("")
