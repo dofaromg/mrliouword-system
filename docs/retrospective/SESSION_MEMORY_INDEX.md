@@ -30,6 +30,11 @@ preserved_at: "2026-12-13"
 紀錄有 22 份，翻完太慢，於是**上一輪踩過的坑下一輪照踩**——這一點在
 `docs/retrospective/2026-09-20_claude_session_error_log.md` 的九則裡已經出現過不只一次。
 
+> **上一段的「22 份」是錯的，依 `append_only` 原地保留。** 本檔自己加進去之後是 **23 份**
+> （下表列出的就是 23 列）。寫的時候我用的是加入本輪紀錄**之前**的數字，
+> 加完就過期了，由 CodeRabbit 在 PR #106 指出。這是本輪同一個形狀的第四次，
+> 見 `2026-12-13` 紀錄第八節的列表。
+
 本檔是入口，不是摘要。它只做三件事：**列出有哪些紀錄、哪些 delta 還沒解、下一輪先讀什麼。**
 要知道某一輪到底怎麼回事，點進那一份讀，本檔不轉述——
 轉述會丟細節，而丟掉的那一塊通常就是重蹈覆轍的那一塊。
@@ -114,6 +119,63 @@ preserved_at: "2026-12-13"
 > **必須連紀錄檔名一起寫**，例如「`2026-12-08` 的 `D-4`」，不能只寫「`D-4`」。
 > 本輪的紀錄為了避開這個問題，改用 `M-` 前綴。
 
+### 上表第一列是錯的（原列保留，更正在此）
+
+CodeRabbit 在 PR #106 指出，`2026-09-22_two_uploaded_packages_intake` 那一列寫錯了，
+而且**它是我「更正 M-2」時寫下的**——也就是更正本身又錯了一次。實測：
+
+- **那份紀錄自己的 delta 編號是 `1`～`5`**（第五節的表格列），不是 `D-n`。
+- 我 grep 到的 `D-1`…`D-7` 是它**引用的另外兩個檔案**的編號：
+
+| 包索引檔 | 它自己的 delta |
+| --- | --- |
+| [`registry/evidence/Mrliou_MRL_Backfill_20260921_v1.index.md`](../../registry/evidence/Mrliou_MRL_Backfill_20260921_v1.index.md) | `D-1`～`D-6` |
+| [`registry/evidence/MRL_BridgeNeuralLink_API_Dispatch_v1.index.md`](../../registry/evidence/MRL_BridgeNeuralLink_API_Dispatch_v1.index.md) | `D-1`～`D-7` |
+
+**所以 `D-1` 至少撞了三次**（兩個包索引各一個、`2026-12-08` 一個），
+而且**連「`2026-09-22` 的 `D-1`」都還不夠精確**——那一輪收了兩個包。
+正確的引用必須指到檔案：「`Mrliou_MRL_Backfill_20260921_v1.index.md` 的 `D-1`」。
+
+### 沒有編號的 delta 在哪裡
+
+上面那張表**只收有編號的**。但大多數紀錄的 delta 寫在第五節的表格裡、沒有編號，
+照上表找會完全看不到它們——例如
+[`2026-09-22_channel_single_writer_session_record.md`](./2026-09-22_channel_single_writer_session_record.md)
+第五節就有三條未驗的 live 條件，上表一條都沒有。這一點由 CodeRabbit 在 PR #106 指出。
+
+**本檔不複製那些內容**（複製就會過期，而且 82 列逐條轉抄一定會抄錯）。
+改成指路：下表列出每份紀錄第五節有幾列，有列的就點進去讀。
+
+| 紀錄 | 第五節 delta 列數 |
+| --- | --- |
+| [`2026-09-22_channel_single_writer_session_record.md`](./2026-09-22_channel_single_writer_session_record.md) | 6 |
+| [`2026-09-22_cloudflare_origin_ca_and_build_session_record.md`](./2026-09-22_cloudflare_origin_ca_and_build_session_record.md) | 4 |
+| [`2026-09-22_codeql_c_cpp_scope_session_record.md`](./2026-09-22_codeql_c_cpp_scope_session_record.md) | 4 |
+| [`2026-09-22_two_uploaded_packages_intake_session_record.md`](./2026-09-22_two_uploaded_packages_intake_session_record.md) | 5 |
+| [`2026-09-22_vendor_git_relocation_session_record.md`](./2026-09-22_vendor_git_relocation_session_record.md) | 4 |
+| [`2026-09-23_channel_single_writer_recheck_session_record.md`](./2026-09-23_channel_single_writer_recheck_session_record.md) | 3 |
+| [`2026-09-23_channel_uncertain_receipt_session_record.md`](./2026-09-23_channel_uncertain_receipt_session_record.md) | 0（散文或無） |
+| [`2026-09-25_provenance_repair_session_record.md`](./2026-09-25_provenance_repair_session_record.md) | 3 |
+| [`2026-09-26_misjudgment_rectification_session_record.md`](./2026-09-26_misjudgment_rectification_session_record.md) | 0（散文或無） |
+| [`2026-09-27_extended_rectification_session_record.md`](./2026-09-27_extended_rectification_session_record.md) | 0（散文或無） |
+| [`2026-09-29_cloudflare_secrets_wrong_deploy_session_record.md`](./2026-09-29_cloudflare_secrets_wrong_deploy_session_record.md) | 5 |
+| [`2026-09-29_mrl_world_model_build_session_record.md`](./2026-09-29_mrl_world_model_build_session_record.md) | 5 |
+| [`2026-10-02_mrliouhan_manus_domain_incident_session_record.md`](./2026-10-02_mrliouhan_manus_domain_incident_session_record.md) | 8 |
+| [`2026-10-04_system_status_test_session_record.md`](./2026-10-04_system_status_test_session_record.md) | 4 |
+| [`2026-10-05_MRL_codecov_migration_session_record.md`](./2026-10-05_MRL_codecov_migration_session_record.md) | 0（散文或無） |
+| [`2026-10-05_provenance_ci_failure_session_record.md`](./2026-10-05_provenance_ci_failure_session_record.md) | 3 |
+| [`2026-10-17_structure_indexer_grant_and_health_check_session_record.md`](./2026-10-17_structure_indexer_grant_and_health_check_session_record.md) | 3 |
+| [`2026-12-05_pr99_systemab_defects_session_record.md`](./2026-12-05_pr99_systemab_defects_session_record.md) | 6 |
+| [`2026-12-06_pr99_landed_via_closeout_session_record.md`](./2026-12-06_pr99_landed_via_closeout_session_record.md) | 3 |
+| [`2026-12-06_systemab_six_defect_fixes_session_record.md`](./2026-12-06_systemab_six_defect_fixes_session_record.md) | 4 |
+| [`2026-12-08_windows_invalid_filenames_session_record.md`](./2026-12-08_windows_invalid_filenames_session_record.md) | 5 |
+| [`2026-12-13_session_memory_index_session_record.md`](./2026-12-13_session_memory_index_session_record.md) | 3 |
+| [`MRL_PR87_Provenance_Closure_20260927_session_record.md`](./MRL_PR87_Provenance_Closure_20260927_session_record.md) | 4 |
+
+合計 **82** 列（由下方指令算出，不是手數的）。
+
+
+
 `D-6`、`D-7` 在 PR 版本裡是**散文**，不是表格列（見下一節的方法限制）。
 每一條 delta 的內容、為什麼驗不了、以及「能驗的條件是什麼」，
 一律看那一份紀錄的第五節，本檔不複製——複製就會過期。
@@ -160,3 +222,43 @@ PY
 改用 `grep -c "D-6"` 直接數才看到。**同一個形狀在 `2026-12-08` 紀錄裡出現過三次：
 指令量到的東西，不等於你要問的東西。** 所以上表的 delta 欄位是人工核對過的，
 不是那條 regex 的輸出——這一點必須說明，否則下一個人會以為它也是自動產生的。
+
+### 兩條補充指令（CodeRabbit 在 PR #106 指出原本缺這些）
+
+**一、產生「每份紀錄第五節有幾列」那張表**（上面那張就是它的輸出）：
+
+```bash
+python3 - <<'PY'
+import glob,re
+rows=[];tot=0
+for f in sorted(glob.glob("docs/retrospective/*_session_record.md")):
+    n=f.split("/")[-1]; t=open(f,encoding="utf-8").read()
+    m=re.search(r"^##\s*五[、.].*$",t,re.M)
+    if not m: rows.append((n,"無第五節")); continue
+    rest=t[m.end():]; nx=re.search(r"^##\s",rest,re.M); sec=rest[:nx.start()] if nx else rest
+    rr=[l for l in sec.splitlines() if l.strip().startswith("|") and not re.match(r"^\|[\s\-|]+\|$",l.strip())]
+    c=max(0,len(rr)-1); tot+=c
+    rows.append((n,str(c) if c else "0（散文或無）"))
+print("| 紀錄 | 第五節 delta 列數 |"); print("| --- | --- |")
+for n,c in rows: print(f"| [`{n}`](./{n}) | {c} |")
+print(f"\n合計 **{tot}** 列（由下方指令算出，不是手數的）。")
+PY
+```
+
+**二、要在「未解的 delta」表追加一列時，用這條產生該列的內容**，
+不要手打。它吃「檔案路徑」與「git rev」，印出那個版本裡所有可指認的編號：
+
+```bash
+# 用法：bash 這段，改掉 FILE 與 REV
+FILE=docs/retrospective/2026-12-08_windows_invalid_filenames_session_record.md
+REV=origin/main          # 或某個分支／commit
+git show "$REV:$FILE" | grep -o '\b[EDM]-[0-9]\+\b' | sort -u -V | tr '\n' ' '; echo
+```
+
+**這條指令只給你編號，不給你那一列的判斷。** 編號是否屬於這份紀錄自己、
+還是它引用的別的檔案（像 `2026-09-22` 那一輪就是後者），**必須點進去看**——
+本檔上面那個「上表第一列是錯的」就是只看 grep 輸出、沒點進去造成的。
+
+**追加而不是改：** 新的一列加在表格最後，舊列原樣留著。
+若舊列是錯的，**不要刪掉它**，在表格下方加一段說明它錯在哪，
+格式照本檔「上表第一列是錯的（原列保留，更正在此）」那一節。
