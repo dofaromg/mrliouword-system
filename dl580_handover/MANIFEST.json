@@ -294,5 +294,20 @@
     ],
     "not_attempted": "未驗證該金鑰現在是否仍有效（試一次就是再用它一次）",
     "detail": "docs/retrospective/2026-12-08_windows_invalid_filenames_session_record.md 第 10.12 節"
+  },
+  "e23_disposition_20261215": {
+    "_note": "2026-12-15 追加。e23_credential_exposure_20261215 原文保留；本欄位記錄擁有者對該暴露的處置決定。",
+    "decided_by": "Mr.liou（canonical_authority）",
+    "decision_verbatim": "沒關係，那就跑。還在開發階段不需要鑰匙影響開發",
+    "decision": "不輪替金鑰；開發階段不因此停下",
+    "supersedes": "e23_credential_exposure_20261215.done[2]（「本 session 停止使用該金鑰」——停用的理由是等待輪替，擁有者已決定不輪替）",
+    "unchanged_technical_facts": [
+      "8a6ad10 的那一份仍在 public git 歷史；forks_count: 1",
+      "該金鑰仍可打 /MRL_run 與 /MRL_write，等於 MRL-DL580 的任意指令執行與檔案寫入權",
+      "allow_squash_merge: false、allow_rebase_merge: false（實測），合併 #105 會把 8a6ad10 原封帶進 main 的歷史",
+      "未驗證該金鑰是否仍有效；未查 /MRL_audit 在 2026-12-15T03:51Z 起的暴露期間有無第三方請求——兩件都沒做"
+    ],
+    "condition_for_revisit": "開發階段結束、或 Bridge 要對非開發流量開放之前，換掉這把金鑰",
+    "detail": "docs/retrospective/2026-12-08_windows_invalid_filenames_session_record.md 第 10.14 節"
   }
 }
