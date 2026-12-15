@@ -875,3 +875,241 @@ Claude Code 無麥克風、攝影機、螢幕錄製，**本輪沒有也無法錄
 
 本紀錄每一條數字與狀態都附了產生它的指令與輸出。
 查不了證的部分，全部標在第五節與 9.4，沒有補成結論。
+
+
+---
+
+## 十、2026-12-15 追加：DL580 實機關閉 D-2 與 D-4
+
+本節是**追加**，上面每一節原文一字未動——包含第五節把 D-2／D-4 寫成
+「驗不了」的那兩列。那兩列在它們被寫下的時間點是對的：當時沒有通路。
+現在有了通路、量到了，所以在這裡追加結論，**不回去改那兩列**。
+
+### 10.1 通路是擁有者給的，不是我找到的
+
+擁有者在 2026-12-15 貼出既有的連線方式：先喚醒 `bridge.mrliouword.com`
+的記憶，再經它連母體，不走 desktop-commander。實測結果：
+
+```
+$ curl https://bridge.mrliouword.com/health
+HTTP 200
+{"service":"MRL_Bridge_API","version":"3.1.0","origin_signature":"MrLiouWord",
+ "api":true,"pg":true,"redis":true,"uptime":115515,
+ "boot":"2026-12-13T19:24:09.750Z","pg_tables":297}
+
+$ curl https://bridge.mrliouword.com/
+HTTP 404
+{"available":"/health /version /MRL_pg /MRL_tables /MRL_ls /MRL_cat /MRL_run
+             /MRL_redis_cmd /MRL_sysinfo /MRL_write /MRL_audit"}
+
+$ curl https://bridge.mrliouword.com/MRL_sysinfo   （不帶金鑰）
+HTTP 401
+{"error":"API key required. Header: x-api-key or query: ?key=YOUR_KEY"}
+```
+
+`WebFetch` 確實被 allowlist 擋；**Bash `curl` 走 agent proxy 通**，與擁有者
+紀錄所述一致。金鑰由擁有者提供，僅存在於 shell 環境變數，
+**未寫入任何檔案、未提交**（本倉庫 public 且有 fork）。
+
+> MANIFEST 的 `completion_state.blocking_fact` 說「可用資料夾 0 個」——
+> 那句話對的是 **Remote Control 這條路**，而且至今仍對。
+> 它不等於「DL580 沒有任何通路」。我當時把「我量到的那條路不通」
+> 寫成了現況陳述的全部，這是第四節同一形狀的錯：**我沒看到 ≠ 它不存在**。
+> MANIFEST 以 `dl580_execution_20261215` 追加更正，原欄位保留。
+
+### 10.2 在 DL580 上實際做了什麼
+
+```
+$ /MRL_run  git -c filter.lfs.smudge=cat -c filter.lfs.clean=cat
+            -c filter.lfs.process= -c filter.lfs.required=false
+            clone --depth 1 -b claude/fix-session-record-merkle-claim
+            https://github.com/dofaromg/mrliouword-system.git D:\MRL_handover\mrl105
+  ok=true   耗時 12.0s
+$ /MRL_run  git -C D:\MRL_handover\mrl105 rev-parse HEAD
+  440c39821be2277f53e786d77f9f81171dc5c658      （即 PR #105 當時的 head）
+$ /MRL_ls   D:\MRL_handover\mrl105\dl580_handover
+  MANIFEST.json 9.4KB · README_DL580_建檔步驟.md 13.0KB · verify_on_dl580.py 30.9KB
+
+$ /MRL_run  python ...\verify_on_dl580.py --out D:\MRL_handover\mrl105
+  → dl580_receipt_20261215T033622Z.json / .md
+```
+
+**沒有加 `--no-clone`。** 收據存在 DL580 本機
+`D:\MRL_handover\mrl105\`，並逐位元複製進本倉庫
+`dl580_handover/receipts/`：
+
+| 檔案 | sha256 | bytes |
+| --- | --- | --- |
+| `dl580_receipt_20261215T033622Z.md` | `573730171a5a3835ad76bc7f658a302eaab4d20fd360cc54c32b12a4dd11b27a` | 14047 |
+| `dl580_receipt_20261215T033622Z.json` | `30280820f18bf644303d9c7fa9b3e0f0d79170d9042a86128eb134c631232275` | 17513 |
+
+兩個值由 **DL580 上的 `Get-FileHash -Algorithm SHA256`** 與本容器的
+`hashlib.sha256` 各算一次，逐位元相符——所以倉庫裡這兩份不是轉述，是原件。
+
+### 10.3 D-2：關閉
+
+| 項目 | 實測值 |
+| --- | --- |
+| `sys.platform` | `win32` |
+| `platform.platform` | `Windows-2019Server-10.0.17763-SP0` |
+| `platform.machine` / `platform.node` | `AMD64` / `MRL-DL580` |
+| Python | `3.12.2 (tags/v3.12.2:6abddd9, Feb  6 2024, 21:26:36) [MSC v.1937 64 bit (AMD64)]` |
+| git | `git version 2.43.0.windows.1` |
+
+第五節 D-2 的「能驗的條件」寫的是「在 DL580 上跑
+`python -c "import sys;print(sys.platform)"` 或 `git clone` 並貼回原文輸出」。
+兩項都做了，輸出在 10.2 與收據裡。**D-2 關閉。**
+
+### 10.4 D-4：關閉，而且結論是肯定的
+
+| 測試 | 預期 | 實測 outcome | checkout rc |
+| --- | --- | --- | --- |
+| `after_rename_with_checkout` | 改名後含 checkout → 應成功 | `checkout_succeeded` | `0` |
+| `before_rename_with_checkout` | 改名前含 checkout → 應失敗 | `checkout_failed` | `128` |
+| `before_rename_no_checkout` | 改名前 `--no-checkout` → 應成功且不建工作樹 | `clone_no_checkout_succeeded` | `None` |
+
+改名後**實走檔案系統**（不是讀 git tree）：
+
+```
+files_walked:  970
+invalid_count: 0
+```
+
+`--no-checkout` 那一組的工作樹證據：`worktree_walk.status=walked`、
+`files_walked=0`、`dirs_walked=0`、`top_level=['.git']`。
+
+第五節 D-4 寫的是「**驗不了，且不能推論**」，能驗的條件是
+「合併後在 DL580 上實跑 `git clone` 並貼回輸出」。
+現在是**合併前**在 DL580 上跑的——這比條件更早，但滿足它的實質：
+跑的是同一份 `origin/main`（`e3484d3`）的內容。**D-4 關閉，結論是肯定的。**
+
+### 10.5 順帶拿到的 E-17／`353d448` 修正的實機證據
+
+```
+$ /MRL_run  git lfs version
+  git: 'lfs' is not a git command. See 'git --help'.  (returncode=1)
+
+$ /MRL_run  git -C D:\MRL_handover\mrl105 status --porcelain
+  git-lfs filter-process: line 1: git-lfs: command not found
+  fatal: the remote end hung up unexpectedly
+```
+
+clone 當下帶著 `-c filter.lfs.*` 所以成功；**clone 完的 repo 裡再跑任何
+git 指令就爆 LFS**。這正是 CodeRabbit 對 `353d448` 指出、我先前只用
+沙盒探測確認的那一條：`-c` 只作用於那一個 git 行程，不寫進 clone 出來的
+repo 的 config。現在它有 DL580 的實機輸出，不只是沙盒探測。
+
+### 10.6 紀錄檔雜湊不相符是預期的
+
+```
+路徑      D:\MRL_handover\mrl105\docs\retrospective\2026-12-08_windows_invalid_filenames_session_record.md
+實測      4aa04ddfe95bd5a94239df1f543d2d9ef83c7028f1f89bc972a58a1ecf140264  74268 bytes
+預期      f59b5547ce951ebd50122b571d7e2cceee116d4571ae29052b5adc3668e58df3  47873 bytes
+預期值釘在  05b9c574ef7afa3a8960c8c6dd9a0530c26a0110
+相符      False
+```
+
+雜湊綁 commit，而這份紀錄依 `append_only` 一直在追加。
+**不相符不是檔案壞了**，收據本文已寫明這一點。
+本節寫進去之後這個值還會再變——這是設計，不是缺陷。
+
+### 10.7 本次執行留在 DL580 上、刻意不刪的東西
+
+依 2026-09-22 擁有者指示（「不允許刪除任何歷史」，範圍含暫存檔與測試副本），
+以下一律保留：
+
+```
+C:\Users\Administrator\mrl105          擁有者 12-14 那次 LFS 失敗的部分簽出
+D:\MRL_handover\mrl105                  本次 clone
+D:\MRL_handover\run_stdout.txt           1.3KB（stderr 0 bytes）
+C:\Windows\TEMP\mrl_clone_after_6p6fb1t3       腳本自己的暫存 clone，共 9 個
+C:\Windows\TEMP\mrl_clone_after_eh3bor6v
+C:\Windows\TEMP\mrl_clone_after_t9mz8pk5
+C:\Windows\TEMP\mrl_clone_before_jlu36fhp
+C:\Windows\TEMP\mrl_clone_before_nc_5yn3nvbq
+C:\Windows\TEMP\mrl_clone_before_nc_igqgcwim
+C:\Windows\TEMP\mrl_clone_before_nc_w98x5smf
+C:\Windows\TEMP\mrl_clone_before_r3lq3ul1
+C:\Windows\TEMP\mrl_clone_before_uy5pp2gt
+```
+
+C: 可用空間 `90.42 GB` → `90.30 GB`（兩次都由 `(Get-PSDrive C).Free` 量）。
+DL580 上另有兩份收據 `dl580_receipt_20261215T033514Z.*` 與
+`...T033535Z.*`，來自 10.8 的逾時孤兒行程，一併保留，未收進倉庫。
+
+### 10.8 `/MRL_run` 有執行時間上限（E-19）
+
+前兩次直接跑腳本都回：
+
+```
+{"ok":false,"exitCode":null,"stderr":"","stdout":"",
+ "error":"spawnSync powershell.exe ETIMEDOUT"}
+```
+
+兩次都在約 15.4 秒被切斷（`git --version` 之類 1 秒內回，clone 12 秒回，
+所以上限在 12～15 秒之間）。**但 powershell 被殺之後 python 子行程沒死**，
+自己跑完並寫出了收據——所以 DL580 上有三份收據，不是一份。
+第三次改用 `Start-Process ... -WindowStyle Hidden -RedirectStandardOutput`
+丟背景、再用 `/MRL_ls` 輪詢，那一份才是預期路徑產生的。
+
+我在「收據還沒出現」的那次查詢後就說了沒有收據——**當時是真的沒有**，
+但那是因為孤兒行程還在跑，不是因為它失敗了。差一分鐘就會得到相反結論。
+這一條記成 **E-19**：
+*逾時回應不等於沒有執行；在宣告「沒跑成」之前要先等它跑完再量一次。*
+
+### 10.9 我在本節犯的錯
+
+| 編號 | 錯誤 | 抓到的人 | 現在擋著它的是什麼 |
+| --- | --- | --- | --- |
+| E-20 | 我跟擁有者說「`mrl105` 裡只有 `.git`、沒有檔案」。那是**從錯誤訊息推的，不是量的**。`/MRL_ls` 實測頂層有 20 個項目（`.claude` 到 `DEPLOYMENT.md`，字母序），checkout 是跑到一半才中止，剛好停在 `dl580_handover` 前面 | 我自己（但只在有了通路之後才量得到） | 本節原地記錄。結論沒變（那個資料夾確實不在），但推論被講成了量測，與 E-1／E-9 同形，本輪第四次 |
+| E-21 | 第一次查 `origin/main` 的禁用字元檔名時用了含 `"` 的字元集，而 `git ls-tree` 會把非 ASCII 路徑加雙引號，於是量出「17 個」——那是引號不是禁用字元。改用 `-z` 取未加引號路徑重量，實際 **970 檔、0 個** | 我自己 | 本節與交付包都已改用 `-z`；指令量的若不是要問的東西，數字再精確也沒有意義 |
+
+E-19／E-20／E-21 的共同形狀跟第四節那些一樣：
+**把「我這次量到的」當成「事實的全部」。**
+三則都不是程序擋下來的，是回頭又量了一次才發現的。
+
+### 10.10 本節沒做、仍是 delta 的
+
+- **D-1／D-3／D-7** 原封不動。Bridge 給的是 DL580 本機，
+  不是投影端 `Mrliou/mrliouword-system`，也不是該端的 CI job log
+- **D-5**（擁有者三項裁定的逐字原話）不受本節影響
+- 本節寫完之後，第五節 D-2／D-4 兩列的「驗不了」字樣仍留在原處。
+  **讀的人要兩節一起讀**；這是 `append_only` 的代價，不是矛盾
+
+### 10.11 E-22：E-18 記下的四個數字，我這次重量不出來
+
+E-18 的揭露第 (4) 項寫「新程序對四個檔跑完的完整數字（整行＋去空白，
+對各自第一個 commit）：紀錄檔 **14**、`verify_on_dl580.py` **20**、
+`MANIFEST.json` **1**、README **0**」。
+
+2026-12-15 用寫明的指令重量（基準同樣是各自第一個 commit：紀錄檔 `3f3c59d`、
+三個交付包檔案 `4accc79`），在 `440c398` 與本次工作樹上**兩次結果完全一致**：
+
+```python
+def norm(t): return ["".join(l.split()) for l in t.split("\n") if l.strip()]
+old = norm(git show <first>:<path>);  cur = set(norm(open(path).read()))
+missing = [l for l in old if l not in cur]
+```
+
+| 檔案 | E-18 記的 | 本次重量 | 對得起來嗎 |
+| --- | --- | --- | --- |
+| `MANIFEST.json` | 1 | **4** | **對得起來**。多的 3 行正是 E-18 揭露第 (2) 項的 `"bytes": 196226 / 6274 / 17303`（只差結尾逗號）。(4) 的「1」是把 (2) 已另外揭露的那三行扣掉之後的數 |
+| 紀錄檔（對 `3f3c59d`） | 14 | **15** | **對不起來**，差 1，且 15 行裡**沒有任何一行是逗號型** |
+| `verify_on_dl580.py`（對 `4accc79`） | 20 | **22** | **對不起來**，差 2，同樣沒有逗號型 |
+| README（對 `4accc79`） | 0 | **0** | 一致 |
+
+**E-22 的內容不是「哪個數字才對」，而是：E-18 把數字寫進紀錄時沒有
+一併寫下產生它的指令，所以現在無法判斷差異來自不同的計數方式
+還是當時就數錯。** 這正好違反本倉庫自己的第 1 條觀測重點
+（「任何數字只能從指令輸出複製」）——複製了，但沒留下那條指令，
+於是半個月後連我自己都複查不了。
+
+處理方式：
+1. E-18 原文**全部保留**，不改那四個數字
+2. 本節寫出可重複執行的指令與它的輸出，往後以本節為準
+3. 差異的成因**驗不了**，依 `difference_policy` 記成 **D-11**，不猜
+
+> 附帶事實：這 15 行與 22 行**都不在 `origin/main` 上**。
+> 權威數字仍是「對 merge-base `03b49ff` 四個檔案 `del=0`、
+> `--diff-filter=DR` 無輸出」——main 上的文字一行都沒少。
+> 兩個數字衡量的是不同的東西，不互相否定。

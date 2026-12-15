@@ -186,5 +186,95 @@
     "fetch_failed": {"verification": "not_completed", "conclusion": null},
     "not_attempted": {"verification": "not_completed", "conclusion": null, "why": "--no-clone"}
   },
-  "temp_clones": "腳本保留所有暫存 clone 並寫進收據，不自行刪除（規章刪除限制涵蓋暫存檔與測試副本）"
+  "temp_clones": "腳本保留所有暫存 clone 並寫進收據，不自行刪除（規章刪除限制涵蓋暫存檔與測試副本）",
+  "dl580_execution_20261215": {
+    "_note": "2026-12-15 追加。completion_state 等既有欄位原文保留，不覆寫；本欄位記錄實際完成的經過，與既有欄位衝突時以本欄位為準。",
+    "supersedes": "completion_state.status / completion_state.blocking_fact（兩者描述的是 Remote Control 那條路，至今仍對，但不是 DL580 的唯一通路）",
+    "channel": {
+      "how": "擁有者 2026-12-15 提供的既有連線方式：bridge.mrliouword.com，經 Bash curl 走 agent proxy（WebFetch 被 allowlist 擋）",
+      "bridge_version": "3.1.0",
+      "bridge_boot_utc": "2026-12-13T19:24:09.750Z",
+      "auth": "x-api-key 標頭；金鑰由擁有者提供，僅存在 shell 環境變數，未寫入任何檔案、未提交",
+      "endpoints_cmd": "curl https://bridge.mrliouword.com/  （404 會回端點清單）"
+    },
+    "executed": {
+      "clone_cmd": "git -c filter.lfs.smudge=cat -c filter.lfs.clean=cat -c filter.lfs.process= -c filter.lfs.required=false clone --depth 1 -b claude/fix-session-record-merkle-claim https://github.com/dofaromg/mrliouword-system.git D:\\MRL_handover\\mrl105",
+      "clone_exit": 0,
+      "clone_seconds": 12.0,
+      "cloned_head": "440c39821be2277f53e786d77f9f81171dc5c658",
+      "script_cmd": "python D:\\MRL_handover\\mrl105\\dl580_handover\\verify_on_dl580.py --out D:\\MRL_handover\\mrl105",
+      "no_clone_flag_used": false
+    },
+    "machine_measured": {
+      "sys.platform": "win32",
+      "platform.platform": "Windows-2019Server-10.0.17763-SP0",
+      "platform.machine": "AMD64",
+      "platform.node": "MRL-DL580",
+      "python": "3.12.2",
+      "git": "git version 2.43.0.windows.1",
+      "git_lfs": "not installed（git: 'lfs' is not a git command，returncode=1）",
+      "cmd": "/MRL_sysinfo 與收據第一節"
+    },
+    "receipt_files": {
+      "on_dl580": [
+        "D:\\MRL_handover\\mrl105\\dl580_receipt_20261215T033622Z.md",
+        "D:\\MRL_handover\\mrl105\\dl580_receipt_20261215T033622Z.json"
+      ],
+      "in_repo": [
+        "dl580_handover/receipts/dl580_receipt_20261215T033622Z.md",
+        "dl580_handover/receipts/dl580_receipt_20261215T033622Z.json"
+      ],
+      "sha256": {
+        "dl580_receipt_20261215T033622Z.md": "573730171a5a3835ad76bc7f658a302eaab4d20fd360cc54c32b12a4dd11b27a",
+        "dl580_receipt_20261215T033622Z.json": "30280820f18bf644303d9c7fa9b3e0f0d79170d9042a86128eb134c631232275"
+      },
+      "bytes": {
+        "dl580_receipt_20261215T033622Z.md": 14047,
+        "dl580_receipt_20261215T033622Z.json": 17513
+      },
+      "verbatim_check": "DL580 的 Get-FileHash -Algorithm SHA256 與本容器的 hashlib.sha256 各算一次，逐位元相符",
+      "also_on_dl580_not_in_repo": [
+        "dl580_receipt_20261215T033514Z.*",
+        "dl580_receipt_20261215T033535Z.*"
+      ],
+      "why_three": "/MRL_run 約 12～15 秒就逾時（spawnSync powershell.exe ETIMEDOUT），前兩次 powershell 被殺但 python 子行程沒死、自己跑完並寫出收據。見紀錄 10.8（E-19）"
+    },
+    "deltas_closed": {
+      "D-2": {
+        "verification": "completed",
+        "conclusion": "sys.platform=win32"
+      },
+      "D-4": {
+        "verification": "completed",
+        "conclusion": "positive",
+        "evidence": "after_rename_with_checkout=checkout_succeeded(rc=0)；工作樹實走 970 檔、0 個禁用字元；before_rename_with_checkout=checkout_failed(rc=128)"
+      }
+    },
+    "deltas_still_open": [
+      "D-1",
+      "D-3",
+      "D-5",
+      "D-7"
+    ],
+    "record_pin_mismatch": {
+      "measured_sha256": "4aa04ddfe95bd5a94239df1f543d2d9ef83c7028f1f89bc972a58a1ecf140264",
+      "measured_bytes": 74268,
+      "expected_sha256": "f59b5547ce951ebd50122b571d7e2cceee116d4571ae29052b5adc3668e58df3",
+      "expected_bytes": 47873,
+      "pinned_at_commit": "05b9c574ef7afa3a8960c8c6dd9a0530c26a0110",
+      "match": false,
+      "why": "雜湊綁 commit，紀錄依 append_only 持續追加。不相符不代表檔案壞了。本次追加之後這個值會再變"
+    },
+    "preserved_on_dl580_not_deleted": [
+      "C:\\Users\\Administrator\\mrl105（擁有者 12-14 LFS 失敗那次的部分簽出，頂層 20 個項目）",
+      "D:\\MRL_handover\\mrl105",
+      "D:\\MRL_handover\\run_stdout.txt / run_stderr.txt",
+      "C:\\Windows\\TEMP\\mrl_clone_* 共 9 個（三次執行 × 3）"
+    ],
+    "c_drive_free_gb": {
+      "before": "90.42",
+      "after": "90.30",
+      "cmd": "(Get-PSDrive C).Free/1GB"
+    }
+  }
 }
