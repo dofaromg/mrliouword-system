@@ -309,5 +309,16 @@
     ],
     "condition_for_revisit": "開發階段結束、或 Bridge 要對非開發流量開放之前，換掉這把金鑰",
     "detail": "docs/retrospective/2026-12-08_windows_invalid_filenames_session_record.md 第 10.14 節"
+  },
+  "e23_key_validity_measured_20261215": {
+    "_note": "2026-12-15 追加。e23_credential_exposure_20261215.not_attempted 原文保留，但已過期；以本欄位為準。",
+    "supersedes": "e23_credential_exposure_20261215.not_attempted（「未驗證該金鑰現在是否仍有效」）",
+    "key_still_valid": true,
+    "how_measured": "擁有者 10.14 決定開發階段照用之後，對 Bridge 做了十餘次呼叫（/health、/MRL_sysinfo、/MRL_ls、/MRL_cat、/MRL_run），全部回 200 或 ok=true",
+    "run_endpoint": "實測可呼叫 /MRL_run",
+    "write_endpoint": "本輪未送過 /MRL_write，仍是推論（同一個 auth middleware，server.js 第 175-181 行）",
+    "still_not_done": "未查 /MRL_audit 在 2026-12-15T03:51Z 起的暴露期間有無第三方請求",
+    "found_by": "CodeRabbit 對 f9c556a 的 Minor 要求區分「原有權限」與「目前有效性」；照它說的分開寫之後，兩者都確認了，不是未知",
+    "detail": "docs/retrospective/2026-12-08_windows_invalid_filenames_session_record.md 第 10.15.2 節"
   }
 }

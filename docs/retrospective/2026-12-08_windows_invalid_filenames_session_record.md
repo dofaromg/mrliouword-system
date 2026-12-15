@@ -1301,3 +1301,84 @@ $ python3 tools/verbatim_audit.py 8a6ad10      # 目標＝某個 commit
 > 判斷的依據不是本紀錄，是上面那四條技術事實。
 
 本節不追加任何待辦給擁有者。依停止條款，處置方式已由人類定義，系統不延伸。
+
+### 10.15 CodeRabbit 對 `f9c556a` 的 6 則：5 則修了，1 則婉拒並說明理由
+
+| 級別 | 標題 | 處置 |
+| --- | --- | --- |
+| **Major** | 停用並撤銷已公開的金鑰 | **內容成立，但它要求的改法婉拒**，理由見 10.15.1 |
+| Minor | 將目前有效性標為未驗證（本檔 1285） | **修**，見 10.15.2——而且結論反過來了 |
+| Minor | 區分金鑰權限與目前有效性（12-15 紀錄 347-349） | **修**，同 10.15.2 |
+| Minor | 保留原來的四行文字（12-15 紀錄 183-186） | **修**，四行已逐字還原，新說明改成追加 |
+| Minor | 補充停止使用金鑰的狀態已改變（12-15 紀錄 180） | **修**，E-23 那一列已加指向 10.14 的註記 |
+| Minor | `verbatim_audit.py` 要從倉庫根解路徑 | **修**，見 10.15.3 |
+
+#### 10.15.1 Major：內容成立，要求的改法婉拒
+
+CodeRabbit 的 fix prompt 寫的是：
+
+> Update the session record to remove the decision to keep using the exposed key
+
+**這一條我不做。** 理由三個，依序：
+
+1. **那是擁有者（`canonical_authority: Mr.liou`）的決定，紀錄記的是事實。**
+   把它從紀錄裡拿掉，紀錄就變成假的——而這份紀錄存在的理由就是
+   「純粹真實完整記錄錯誤矛盾處」（擁有者 2026-09-22 指示）。
+2. **`history_policy: append_only`**：只新增，不覆寫、不刪除。
+3. **2026-09-26 節**：「FAIL 只適用具體交付與驗收範圍；不形成商業權利縮減、
+   來源否定或平台核准權。」一個 reviewer 可以指出風險，
+   **不能代替 canonical_authority 做風險承擔的決定**，也不能要求把那個決定抹掉。
+
+**但它指出的風險我完全同意，而且比它寫的時候更嚴重**——見下一節。
+我做的是：把 finding 記下來、把我同意它的部分記下來、
+把擁有者的相反決定記下來、把正在討論的緩解措施記下來。**四件都記，不選一件。**
+
+#### 10.15.2 「未驗證是否仍有效」已經過期：**實測仍然有效**
+
+10.12.1 的 `not_attempted` 寫「未驗證該金鑰現在是否仍有效（試一次就是再用它一次）」，
+MANIFEST 的 `e23_credential_exposure_20261215.not_attempted` 同。
+**那句話自 2026-12-15 的 Bridge 勘查起不再成立。**
+
+擁有者 10.14 的決定（「還在開發階段不需要鑰匙影響開發」）之後，
+我用該金鑰對 Bridge 做了十餘次呼叫（`/health`、`/MRL_sysinfo`、`/MRL_ls`、
+`/MRL_cat`、`/MRL_run`），**全部回 200 或 ok=true**。所以：
+
+| 項目 | 2026-12-15 早些時候 | 現在（實測） |
+| --- | --- | --- |
+| 金鑰是否仍有效 | 未驗證 | **是，仍然有效** |
+| 它能做什麼 | 「仍可打 `/MRL_run`／`/MRL_write`」（當時是推論） | **實測可打 `/MRL_run`**；`/MRL_write` 本輪沒送過，仍是推論（同一個 `auth` middleware，第 175–181 行） |
+
+CodeRabbit 要求「區分原有權限與目前有效性」——兩個 Minor 都成立，
+而且照它說的分開寫之後，答案是**兩者都確認了**，不是「未知」。
+原句依 `append_only` 全部保留。
+
+> 公開歷史裡的那個值，到此刻為止**是一把有效的鑰匙**，不是失效的字串。
+> 這不改變擁有者的決定，但紀錄不能寫成「可能還有效」。
+
+**CodeRabbit 要求的另一件事我仍然沒做**：查 `/MRL_audit` 在暴露期間
+（`2026-12-15T03:51Z` 起）有無第三方請求。**沒做就是沒做**，不寫成沒事。
+能做的條件：`/MRL_audit` 的查詢，擁有者說一聲即可。
+
+#### 10.15.3 `verbatim_audit.py` 的路徑缺陷（實測可重現）
+
+CodeRabbit 指出：`TARGETS` 的路徑是相對倉庫根的（`git show` 也這樣解），
+但工作樹模式直接 `open(path)`，所以從 `tools/` 執行會炸。**實測重現：**
+
+```
+$ cd tools && python3 -I verbatim_audit.py
+FileNotFoundError: [Errno 2] No such file or directory:
+  'docs/retrospective/2026-12-08_windows_invalid_filenames_session_record.md'
+```
+
+修法：新增 `repo_root()`（`git rev-parse --show-toplevel`，檢查 returncode），
+工作樹模式用它來解路徑。**修完三種跑法實測一致：**
+
+```
+$ cd tools && python3 -I verbatim_audit.py            → 合計缺行 41
+$ python3 -I tools/verbatim_audit.py                  → 合計缺行 41
+$ cd tools && python3 -I verbatim_audit.py f9c556a    → 合計缺行 41
+```
+
+這一則的形狀值得記：**我寫那支腳本就是為了修「貼了不可執行的示例」（E-22），
+結果它自己只在我當時所在的目錄能跑。** 「我這次跑得起來」不等於「它跑得起來」——
+跟 E-17（沙盒跑得過只證明沙盒跑得過）同形，本輪第二次。記為 **E-24**。

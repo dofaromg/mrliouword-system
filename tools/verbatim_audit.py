@@ -1,7 +1,17 @@
 #!/usr/bin/env python3
 """分支內原文保留稽核：整行比對＋去空白，比對基準是各檔自己的第一個 commit。
 用法：python3 verbatim_audit.py [目標 revision，預設工作樹]"""
-import subprocess, sys
+import os, subprocess, sys
+
+def repo_root():
+    """倉庫根目錄。TARGETS 的路徑是相對 repo root 的（git show 也是這樣解），
+    所以工作樹模式必須用同一個根來解，否則從 tools/ 執行會 FileNotFoundError。
+    CodeRabbit 對 f9c556a 的 Minor 指出這一點。"""
+    r = subprocess.run(["git", "rev-parse", "--show-toplevel"],
+                       capture_output=True, text=True, encoding="utf-8")
+    if r.returncode != 0:
+        raise SystemExit(f"git rev-parse --show-toplevel 失敗 (rc={r.returncode}): {r.stderr.strip()}")
+    return r.stdout.strip()
 
 TARGETS = [
     ("docs/retrospective/2026-12-08_windows_invalid_filenames_session_record.md", "3f3c59d"),
@@ -19,7 +29,7 @@ def git_show(rev, path):
 
 def read_target(rev, path):
     if rev is None:
-        with open(path, encoding="utf-8") as fh:
+        with open(os.path.join(repo_root(), path), encoding="utf-8") as fh:
             return fh.read()
     return git_show(rev, path)
 
