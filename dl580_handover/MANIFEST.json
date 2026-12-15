@@ -276,5 +276,23 @@
       "after": "90.30",
       "cmd": "(Get-PSDrive C).Free/1GB"
     }
+  },
+  "e23_credential_exposure_20261215": {
+    "_note": "2026-12-15 追加更正。channel.auth 欄位原文保留不覆寫，但它是假的，以本欄位為準。",
+    "contradicts": "dl580_execution_20261215.channel.auth（「未寫入任何檔案、未提交」）",
+    "what_happened": "2026-12-15 紀錄第一節逐字照抄擁有者訊息時，連金鑰值一起寫入檔案並隨 commit 8a6ad10 推送到 public 倉庫（有 fork）。違反 CLAUDE.md 第一條邊界「憑證絕不提交」。",
+    "found_by": "CodeRabbit 對 8a6ad10 的 review（Major）；GitGuardian Security Checks 在同一個 commit 上回 success，沒抓到",
+    "done": [
+      "工作樹中的值遮蔽為 <金鑰值已遮蔽，見 E-23>",
+      "四處「未提交」假話原地保留並各自附更正（2026-12-15 紀錄 2.1／本檔 10.1／本欄位對應的 channel.auth／8a6ad10 的 commit message 無法更正）",
+      "本 session 停止使用該金鑰"
+    ],
+    "cannot_be_done_by_claude": [
+      "8a6ad10 那一份永久存在於 public git 歷史；改寫歷史在本倉庫禁止（history_policy: append_only），亦不得對已推送分支 force-push",
+      "fork／鏡像／已 clone 的副本可能已取得該值",
+      "撤銷或輪替金鑰——只有擁有者能做，且是唯一有效的處置"
+    ],
+    "not_attempted": "未驗證該金鑰現在是否仍有效（試一次就是再用它一次）",
+    "detail": "docs/retrospective/2026-12-08_windows_invalid_filenames_session_record.md 第 10.12 節"
   }
 }
