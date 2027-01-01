@@ -1,0 +1,298 @@
+{
+  "receipt_version": 1,
+  "produced_by": "dl580_handover/verify_on_dl580.py",
+  "purpose": "在 DL580 本機量測，關閉 session 紀錄的 D-2 與 D-4",
+  "generated_at_utc": "20261215T033622Z",
+  "machine": {
+    "sys.platform": "win32",
+    "os.name": "nt",
+    "platform.platform": "Windows-2019Server-10.0.17763-SP0",
+    "platform.machine": "AMD64",
+    "platform.node": "MRL-DL580",
+    "python_version": "3.12.2 (tags/v3.12.2:6abddd9, Feb  6 2024, 21:26:36) [MSC v.1937 64 bit (AMD64)]",
+    "cwd": "D:\\MRL_handover\\mrl105",
+    "utc_time": "2026-12-15T03:36:22.999665+00:00",
+    "local_time": "2026-12-15T11:36:22.999665+08:00",
+    "filesystem_encoding": "utf-8"
+  },
+  "git_version": {
+    "cmd": [
+      "git",
+      "--version"
+    ],
+    "cwd": null,
+    "returncode": 0,
+    "stdout": "git version 2.43.0.windows.1\n",
+    "stderr": ""
+  },
+  "lfs_probe": {
+    "cmd": [
+      "git",
+      "lfs",
+      "version"
+    ],
+    "cwd": null,
+    "returncode": 1,
+    "stdout": "",
+    "stderr": "git: 'lfs' is not a git command. See 'git --help'.\n\nThe most similar command is\n\tlog\n"
+  },
+  "lfs_note": "clone 測試以 -c filter.lfs.smudge=cat -c filter.lfs.process= -c filter.lfs.required=false 執行，LFS 檔以指標文字簽出。這樣三組測試問的才只有檔名這一件事。",
+  "record_file": {
+    "status": "measured",
+    "path": "D:\\MRL_handover\\mrl105\\docs\\retrospective\\2026-12-08_windows_invalid_filenames_session_record.md",
+    "path_auto_detected": true,
+    "sha256_measured": "4aa04ddfe95bd5a94239df1f543d2d9ef83c7028f1f89bc972a58a1ecf140264",
+    "sha256_expected": "f59b5547ce951ebd50122b571d7e2cceee116d4571ae29052b5adc3668e58df3",
+    "expected_pinned_at_commit": "05b9c574ef7afa3a8960c8c6dd9a0530c26a0110",
+    "size_measured": 74268,
+    "size_expected": 47873,
+    "matches": false,
+    "note": "雜湊綁 commit。不相符不代表檔案壞了，可能只是你手上的版本不是 05b9c574ef7afa3a8960c8c6dd9a0530c26a0110 那一版——這份紀錄依 append_only 持續被追加。"
+  },
+  "clone_tests": {
+    "after_rename_with_checkout": {
+      "ref": "e3484d36dcaf8e7da384aac45d2eff67b0f389d8",
+      "label": "after",
+      "checkout": true,
+      "steps": [
+        {
+          "cmd": [
+            "git",
+            "-c",
+            "filter.lfs.smudge=cat",
+            "-c",
+            "filter.lfs.clean=cat",
+            "-c",
+            "filter.lfs.process=",
+            "-c",
+            "filter.lfs.required=false",
+            "clone",
+            "--no-tags",
+            "--filter=blob:none",
+            "https://github.com/dofaromg/mrliouword-system.git",
+            "C:\\Windows\\TEMP\\mrl_clone_after_t9mz8pk5\\repo"
+          ],
+          "cwd": null,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "Cloning into 'C:\\Windows\\TEMP\\mrl_clone_after_t9mz8pk5\\repo'...\nUpdating files:   0% (2/970)\rUpdating files:   1% (10/970)\rUpdating files:   2% (20/970)\rUpdating files:   2% (25/970)\rUpdating files:   3% (30/970)\rUpdating files:   4% (39/970)\rUpdating files:   5% (49/970)\rUpdating files:   6% (59/970)\rUpdating files:   7% (68/970)\rUpdating files:   8% (78/970)\rUpdating files:   9% (88/970)\rUpdating files:  10% (97/970)\rUpdating files:  11% (107/970)\rUpdating files:  12% (117/970)\rUpdating files:  13% (127/970)\rUpdating files:  13% (128/970)\rUpdating files:  14% (136/970)\rUpdating files:  15% (146/970)\rUpdating files:  16% (156/970)\rUpdating files:  17% (165/970)\rUpdating files:  18% (175/970)\rUpdating files:  18% (178/970)\rUpdating files:  19% (185/970)\rUpdating files:  20% (194/970)\rUpdating files:  21% (204/970)\rUpdating files:  22% (214/970)\rUpdating files:  23% (224/970)\rUpdating files:  24% (233/970)\rUpdating files:  25% (243/970)\rUpdating files:  26% (253/970)\rUpdating files:  27% (262/970)\rUpdating files:  28% (272/970)\rUpdating files:  29% (282/970)\rUpdating files:  30% (291/970)\rUpdating files:  31% (301/970)\rUpdating files:  32% (311/970)\rUpdating files:  33% (321/970)\rUpdating files:  34% (330/970)\rUpdating files:  35% (340/970)\rUpdating files:  36% (350/970)\rUpdating files:  37% (359/970)\rUpdating files:  38% (369/970)\rUpdating files:  39% (379/970)\rUpdating files:  40% (388/970)\rUpdating files:  41% (398/970)\rUpdating files:  42% (408/970)\rUpdating files:  43% (418/970)\rUpdating files:  44% (427/970)\rUpdating files:  45% (437/970)\rUpdating files:  46% (447/970)\rUpdating files:  47% (456/970)\rUpdating files:  48% (466/970)\rUpdating files:  48% (468/970)\rUpdating files:  49% (476/970)\rUpdating files:  50% (485/970)\rUpdating files:  51% (495/970)\rUpdating files:  52% (505/970)\rUpdating files:  53% (515/970)\rUpdating files:  54% (524/970)\rUpdating files:  55% (534/970)\rUpdating files:  56% (544/970)\rUpdating files:  57% (553/970)\rUpdating files:  58% (563/970)\rUpdating files:  59% (573/970)\rUpdating files:  60% (582/970)\rUpdating files:  61% (592/970)\rUpdating files:  62% (602/970)\rUpdating files:  63% (612/970)\rUpdating files:  64% (621/970)\rUpdating files:  65% (631/970)\rUpdating files:  66% (641/970)\rUpdating files:  67% (650/970)\rUpdating files:  68% (660/970)\rUpdating files:  69% (670/970)\rUpdating files:  70% (679/970)\rUpdating files:  71% (689/970)\rUpdating files:  71% (693/970)\rUpdating files:  72% (699/970)\rUpdating files:  73% (709/970)\rUpdating files:  74% (718/970)\rUpdating files:  75% (728/970)\rUpdating files:  76% (738/970)\rUpdating files:  77% (747/970)\rUpdating files:  78% (757/970)\rUpdating files:  79% (767/970)\rUpdating files:  80% (776/970)\rUpdating files:  81% (786/970)\rUpdating files:  82% (796/970)\rUpdating files:  83% (806/970)\rUpdating files:  84% (815/970)\rUpdating files:  85% (825/970)\rUpdating files:  86% (835/970)\rUpdating files:  87% (844/970)\rUpdating files:  88% (854/970)\rUpdating files:  89% (864/970)\rUpdating files:  90% (873/970)\rUpdating files:  91% (883/970)\rUpdating files:  92% (893/970)\rUpdating files:  93% (903/970)\rUpdating files:  94% (912/970)\rUpdating files:  95% (922/970)\rUpdating files:  96% (932/970)\rUpdating files:  97% (941/970)\rUpdating files:  98% (951/970)\rUpdating files:  99% (961/970)\rUpdating files: 100% (970/970)\rUpdating files: 100% (970/970), done.\n"
+        },
+        {
+          "cmd": [
+            "git",
+            "-c",
+            "filter.lfs.smudge=cat",
+            "-c",
+            "filter.lfs.clean=cat",
+            "-c",
+            "filter.lfs.process=",
+            "-c",
+            "filter.lfs.required=false",
+            "fetch",
+            "--depth",
+            "1",
+            "origin",
+            "e3484d36dcaf8e7da384aac45d2eff67b0f389d8"
+          ],
+          "cwd": "C:\\Windows\\TEMP\\mrl_clone_after_t9mz8pk5\\repo",
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "From https://github.com/dofaromg/mrliouword-system\n * branch            e3484d36dcaf8e7da384aac45d2eff67b0f389d8 -> FETCH_HEAD\n"
+        },
+        {
+          "cmd": [
+            "git",
+            "-c",
+            "filter.lfs.smudge=cat",
+            "-c",
+            "filter.lfs.clean=cat",
+            "-c",
+            "filter.lfs.process=",
+            "-c",
+            "filter.lfs.required=false",
+            "checkout",
+            "--force",
+            "e3484d36dcaf8e7da384aac45d2eff67b0f389d8"
+          ],
+          "cwd": "C:\\Windows\\TEMP\\mrl_clone_after_t9mz8pk5\\repo",
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "Note: switching to 'e3484d36dcaf8e7da384aac45d2eff67b0f389d8'.\n\nYou are in 'detached HEAD' state. You can look around, make experimental\nchanges and commit them, and you can discard any commits you make in this\nstate without impacting any branches by switching back to a branch.\n\nIf you want to create a new branch to retain commits you create, you may\ndo so (now or later) by using -c with the switch command. Example:\n\n  git switch -c <new-branch-name>\n\nOr undo this operation with:\n\n  git switch -\n\nTurn off this advice by setting config variable advice.detachedHead to false\n\nHEAD is now at e3484d3 docs: auto-update system status\n"
+        }
+      ],
+      "workdir": "C:\\Windows\\TEMP\\mrl_clone_after_t9mz8pk5\\repo",
+      "workdir_retained": true,
+      "checkout_returncode": 0,
+      "outcome": "checkout_succeeded",
+      "tree_scan": {
+        "files_walked": 970,
+        "invalid_count": 0,
+        "invalid_paths": []
+      }
+    },
+    "before_rename_with_checkout": {
+      "ref": "647d95503b66812a364616adc31953d5e5b453cd",
+      "label": "before",
+      "checkout": true,
+      "steps": [
+        {
+          "cmd": [
+            "git",
+            "-c",
+            "filter.lfs.smudge=cat",
+            "-c",
+            "filter.lfs.clean=cat",
+            "-c",
+            "filter.lfs.process=",
+            "-c",
+            "filter.lfs.required=false",
+            "clone",
+            "--no-tags",
+            "--filter=blob:none",
+            "https://github.com/dofaromg/mrliouword-system.git",
+            "C:\\Windows\\TEMP\\mrl_clone_before_uy5pp2gt\\repo"
+          ],
+          "cwd": null,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "Cloning into 'C:\\Windows\\TEMP\\mrl_clone_before_uy5pp2gt\\repo'...\nUpdating files:   0% (2/970)\rUpdating files:   1% (10/970)\rUpdating files:   2% (20/970)\rUpdating files:   3% (30/970)\rUpdating files:   4% (39/970)\rUpdating files:   5% (49/970)\rUpdating files:   6% (59/970)\rUpdating files:   7% (68/970)\rUpdating files:   8% (78/970)\rUpdating files:   9% (88/970)\rUpdating files:  10% (97/970)\rUpdating files:  11% (107/970)\rUpdating files:  12% (117/970)\rUpdating files:  13% (127/970)\rUpdating files:  14% (136/970)\rUpdating files:  14% (141/970)\rUpdating files:  15% (146/970)\rUpdating files:  16% (156/970)\rUpdating files:  17% (165/970)\rUpdating files:  18% (175/970)\rUpdating files:  19% (185/970)\rUpdating files:  20% (194/970)\rUpdating files:  21% (204/970)\rUpdating files:  21% (207/970)\rUpdating files:  22% (214/970)\rUpdating files:  23% (224/970)\rUpdating files:  24% (233/970)\rUpdating files:  25% (243/970)\rUpdating files:  26% (253/970)\rUpdating files:  27% (262/970)\rUpdating files:  28% (272/970)\rUpdating files:  28% (275/970)\rUpdating files:  29% (282/970)\rUpdating files:  30% (291/970)\rUpdating files:  31% (301/970)\rUpdating files:  32% (311/970)\rUpdating files:  33% (321/970)\rUpdating files:  34% (330/970)\rUpdating files:  35% (340/970)\rUpdating files:  36% (350/970)\rUpdating files:  37% (359/970)\rUpdating files:  38% (369/970)\rUpdating files:  39% (379/970)\rUpdating files:  40% (388/970)\rUpdating files:  41% (398/970)\rUpdating files:  42% (408/970)\rUpdating files:  43% (418/970)\rUpdating files:  43% (419/970)\rUpdating files:  44% (427/970)\rUpdating files:  45% (437/970)\rUpdating files:  46% (447/970)\rUpdating files:  47% (456/970)\rUpdating files:  48% (466/970)\rUpdating files:  49% (476/970)\rUpdating files:  50% (485/970)\rUpdating files:  51% (495/970)\rUpdating files:  52% (505/970)\rUpdating files:  53% (515/970)\rUpdating files:  54% (524/970)\rUpdating files:  55% (534/970)\rUpdating files:  56% (544/970)\rUpdating files:  57% (553/970)\rUpdating files:  58% (563/970)\rUpdating files:  59% (573/970)\rUpdating files:  60% (582/970)\rUpdating files:  61% (592/970)\rUpdating files:  62% (602/970)\rUpdating files:  63% (612/970)\rUpdating files:  64% (621/970)\rUpdating files:  65% (631/970)\rUpdating files:  66% (641/970)\rUpdating files:  67% (650/970)\rUpdating files:  68% (660/970)\rUpdating files:  69% (670/970)\rUpdating files:  70% (679/970)\rUpdating files:  71% (689/970)\rUpdating files:  72% (699/970)\rUpdating files:  73% (709/970)\rUpdating files:  74% (718/970)\rUpdating files:  75% (728/970)\rUpdating files:  76% (738/970)\rUpdating files:  77% (747/970)\rUpdating files:  78% (757/970)\rUpdating files:  79% (767/970)\rUpdating files:  80% (776/970)\rUpdating files:  81% (786/970)\rUpdating files:  82% (796/970)\rUpdating files:  83% (806/970)\rUpdating files:  84% (815/970)\rUpdating files:  85% (825/970)\rUpdating files:  86% (835/970)\rUpdating files:  87% (844/970)\rUpdating files:  88% (854/970)\rUpdating files:  89% (864/970)\rUpdating files:  90% (873/970)\rUpdating files:  91% (883/970)\rUpdating files:  92% (893/970)\rUpdating files:  93% (903/970)\rUpdating files:  94% (912/970)\rUpdating files:  95% (922/970)\rUpdating files:  96% (932/970)\rUpdating files:  97% (941/970)\rUpdating files:  97% (944/970)\rUpdating files:  98% (951/970)\rUpdating files:  99% (961/970)\rUpdating files: 100% (970/970)\rUpdating files: 100% (970/970), done.\n"
+        },
+        {
+          "cmd": [
+            "git",
+            "-c",
+            "filter.lfs.smudge=cat",
+            "-c",
+            "filter.lfs.clean=cat",
+            "-c",
+            "filter.lfs.process=",
+            "-c",
+            "filter.lfs.required=false",
+            "fetch",
+            "--depth",
+            "1",
+            "origin",
+            "647d95503b66812a364616adc31953d5e5b453cd"
+          ],
+          "cwd": "C:\\Windows\\TEMP\\mrl_clone_before_uy5pp2gt\\repo",
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "From https://github.com/dofaromg/mrliouword-system\n * branch            647d95503b66812a364616adc31953d5e5b453cd -> FETCH_HEAD\n"
+        },
+        {
+          "cmd": [
+            "git",
+            "-c",
+            "filter.lfs.smudge=cat",
+            "-c",
+            "filter.lfs.clean=cat",
+            "-c",
+            "filter.lfs.process=",
+            "-c",
+            "filter.lfs.required=false",
+            "checkout",
+            "--force",
+            "647d95503b66812a364616adc31953d5e5b453cd"
+          ],
+          "cwd": "C:\\Windows\\TEMP\\mrl_clone_before_uy5pp2gt\\repo",
+          "returncode": 128,
+          "stdout": "",
+          "stderr": "error: invalid path '.github/instructions/*.instructions.md'\n"
+        }
+      ],
+      "workdir": "C:\\Windows\\TEMP\\mrl_clone_before_uy5pp2gt\\repo",
+      "workdir_retained": true,
+      "checkout_returncode": 128,
+      "outcome": "checkout_failed"
+    },
+    "before_rename_no_checkout": {
+      "ref": "647d95503b66812a364616adc31953d5e5b453cd",
+      "label": "before_nc",
+      "checkout": false,
+      "steps": [
+        {
+          "cmd": [
+            "git",
+            "-c",
+            "filter.lfs.smudge=cat",
+            "-c",
+            "filter.lfs.clean=cat",
+            "-c",
+            "filter.lfs.process=",
+            "-c",
+            "filter.lfs.required=false",
+            "clone",
+            "--no-tags",
+            "--filter=blob:none",
+            "--no-checkout",
+            "https://github.com/dofaromg/mrliouword-system.git",
+            "C:\\Windows\\TEMP\\mrl_clone_before_nc_5yn3nvbq\\repo"
+          ],
+          "cwd": null,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "Cloning into 'C:\\Windows\\TEMP\\mrl_clone_before_nc_5yn3nvbq\\repo'...\n"
+        },
+        {
+          "cmd": [
+            "git",
+            "-c",
+            "filter.lfs.smudge=cat",
+            "-c",
+            "filter.lfs.clean=cat",
+            "-c",
+            "filter.lfs.process=",
+            "-c",
+            "filter.lfs.required=false",
+            "fetch",
+            "--depth",
+            "1",
+            "origin",
+            "647d95503b66812a364616adc31953d5e5b453cd"
+          ],
+          "cwd": "C:\\Windows\\TEMP\\mrl_clone_before_nc_5yn3nvbq\\repo",
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "From https://github.com/dofaromg/mrliouword-system\n * branch            647d95503b66812a364616adc31953d5e5b453cd -> FETCH_HEAD\n"
+        },
+        {
+          "cmd": [
+            "git",
+            "ls-files"
+          ],
+          "cwd": "C:\\Windows\\TEMP\\mrl_clone_before_nc_5yn3nvbq\\repo",
+          "returncode": 0,
+          "stdout": "",
+          "stderr": ""
+        }
+      ],
+      "workdir": "C:\\Windows\\TEMP\\mrl_clone_before_nc_5yn3nvbq\\repo",
+      "workdir_retained": true,
+      "index_files_listed": 0,
+      "index_listing_status": "listed",
+      "worktree_walk": {
+        "files_walked": 0,
+        "dirs_walked": 0,
+        "top_level_names": [
+          ".git"
+        ],
+        "status": "walked"
+      },
+      "outcome": "clone_no_checkout_succeeded",
+      "note": "刻意不跑 git checkout。檔名限制擋的是 checkout，所以這一組證明的是：不建工作樹的 clone 不受壞檔名影響。"
+    },
+    "workdirs_retained": [
+      "C:\\Windows\\TEMP\\mrl_clone_after_t9mz8pk5\\repo",
+      "C:\\Windows\\TEMP\\mrl_clone_before_uy5pp2gt\\repo",
+      "C:\\Windows\\TEMP\\mrl_clone_before_nc_5yn3nvbq\\repo"
+    ]
+  },
+  "not_attempted": {
+    "D-3": "需要投影端 Windows CI 的 job log，本腳本不取",
+    "D-7": "需要 Mrliou/mrliouword-system 的存取權，本腳本不取"
+  },
+  "receipt_files": {
+    "json": "D:\\MRL_handover\\mrl105\\dl580_receipt_20261215T033622Z.json",
+    "md": "D:\\MRL_handover\\mrl105\\dl580_receipt_20261215T033622Z.md"
+  }
+}
